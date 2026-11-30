@@ -19,7 +19,9 @@ run = [
   "helm lint --strict charts/csi-driver-rclone",
   "helm template t charts/csi-driver-rclone > /dev/null",
   "helm template t charts/csi-driver-rclone --set mountPod.healWorkloads.enabled=true | grep -q 'pods/eviction'",
-  "helm template t charts/csi-driver-rclone --api-versions monitoring.coreos.com/v1 --set metrics.serviceMonitor.enabled=true --set metrics.podMonitor.enabled=true --set metrics.dashboard.enabled=true > /dev/null",
+  # no --api-versions: offline renderers (Flux diff tools, CI) never see the cluster's CRDs
+  "test \"$(helm template t charts/csi-driver-rclone --set metrics.serviceMonitor.enabled=true --set metrics.podMonitor.enabled=true --set metrics.dashboard.enabled=true | grep -c '^kind: ServiceMonitor$')\" = 1",
+  "test \"$(helm template t charts/csi-driver-rclone --set metrics.serviceMonitor.enabled=true --set metrics.podMonitor.enabled=true --set metrics.dashboard.enabled=true | grep -c '^kind: PodMonitor$')\" = 1",
 ]
 
 [tasks."test:fuse"]
