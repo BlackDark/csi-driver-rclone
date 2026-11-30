@@ -1,9 +1,5 @@
 {{- $m := .Values.metrics -}}
 {{- $full := include "csi-driver-rclone.fullname" . -}}
-{{- $needCRD := or $m.serviceMonitor.enabled $m.podMonitor.enabled -}}
-{{- if and $needCRD (not (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1")) -}}
-{{- fail "metrics.serviceMonitor/podMonitor need the Prometheus Operator CRDs (monitoring.coreos.com/v1)" -}}
-{{- end -}}
 {{- if $m.enabled }}
 {{- range $component := list "node" "controller" }}
 ---
