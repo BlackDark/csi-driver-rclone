@@ -16,8 +16,11 @@ import (
 // ReasonUnrestrictedOptions is the Event reason for a publish with Unrestricted Options.
 const ReasonUnrestrictedOptions = "UnrestrictedOptions"
 
-// volumeLockKey cannot collide with an <id>, which is hex.
-func volumeLockKey(volumeID string) string { return "volume/" + volumeID }
+// volumeLockKey cannot collide with an <id>, which is hex. It is keyed by the Cache
+// key, so the Cache scan can lock a Cache dir whose volume ID it does not know.
+func volumeLockKey(volumeID string) string { return cacheLockKey(mountpod.CacheKey(volumeID)) }
+
+func cacheLockKey(cacheKey string) string { return "volume/" + cacheKey }
 
 // checkExclusive refuses a second <id> of a volume on this node. Both would share the
 // volume's Cache dir, and two rclone processes on one VFS cache corrupt it. Callers
