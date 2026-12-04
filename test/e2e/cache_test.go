@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -98,4 +99,54 @@ func TestCacheVolumeSource(t *testing.T) {
 	t.Log("cacheVolume emptyDir rendered and mounted")
 	deletePod(ctx, t, cs, pod.Name)
 	poll(ctx, t, "Mount Pod gone", func() (bool, error) { return countMount(ctx, t, cs, vol) == 0, nil })
+}
+
+// oldCacheOnNode writes files into volumeID's hostPath Cache on the kind node and
+// dates the whole dir two days back, past the e2e removeAfter of 24h.
+func oldCacheOnNode(t *testing.T, volumeID string, files map[string]string) string {
+	t.Helper()
+	dir := mountpod.CacheDir(cacheRoot, volumeID)
+	script := "set -e\n"
+	for name, data := range files {
+		p := dir + "/" + name
+		script += fmt.Sprintf("mkdir -p \"$(dirname %q)\" && printf %%s %q > %q\n", p, data, p)
+	}
+	script += fmt.Sprintf("find %q -exec touch -h -d '2 days ago' {} +\n", dir)
+	if out, err := exec.Command("docker", "exec", kindNode(), "sh", "-c", script).CombinedOutput(); err != nil {
+		t.Fatalf("create cache %s: %v: %s", dir, err, out)
+	}
+	t.Cleanup(func() { _ = exec.Command("docker", "exec", kindNode(), "rm", "-rf", dir).Run() })
+	return dir
+}
+
+func onNode(dir string) bool {
+	return exec.Command("docker", "exec", kindNode(), "test", "-d", dir).Run() == nil
+}
+
+func TestOrphanedCacheRemoval(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer cancel()
+	cs := client(t)
+	setupNamespace(ctx, t, cs)
+	idleVol := "e2e-cache-idle"
+	createVolume(ctx, t, cs, staticPV(idleVol, map[string]string{"remote": "minio", "remotePath": "e2e-bucket/idle"}))
+	idle := oldCacheOnNode(t, idleVol, map[string]string{"vfs/minio/a": "a"})
+	dirty := oldCacheOnNode(t, "e2e-orphan-dirty", map[string]string{"vfs/minio/a": "a", "vfsMeta/minio/a": `{"Dirty":true}`})
+	orphan := oldCacheOnNode(t, "e2e-orphan-clean", map[string]string{"vfs/minio/a": "a", "vfsMeta/minio/a": `{"Dirty":false}`})
+
+	poll(ctx, t, "orphaned cache removed", func() (bool, error) { return !onNode(orphan), nil })
+	if !onNode(idle) || !onNode(dirty) {
+		t.Fatalf("idle kept=%v dirty kept=%v", onNode(idle), onNode(dirty))
+	}
+	nodePod := componentPod(ctx, t, cs, "node", kindNode())
+	for _, re := range []string{
+		`csi_rclone_cache_removals_total\{result="removed"\} [1-9]`,
+		`csi_rclone_cache_dirs\{state="idle"\} [1-9]`,
+		`csi_rclone_cache_dirty_dirs\{state="orphan"\} [1-9]`,
+	} {
+		poll(ctx, t, "node metric "+re, func() (bool, error) {
+			return regexp.MustCompile(re).MatchString(scrape(ctx, t, cs, nodePod, "9809", "/metrics")), nil
+		})
+	}
 }

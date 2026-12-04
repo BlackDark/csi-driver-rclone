@@ -14,6 +14,8 @@
 
 **Cache**: The rclone VFS cache that belongs to one Mount Pod. It lives on the node and survives Mount Pod replacement.
 
+**Orphaned Cache**: A hostPath Cache on a node with no Mount Pod and no PV of this driver left to use it, for example after the PV was deleted or an Inline Volume's Drain timed out. Kept unless an admin opts into removing it.
+
 **Linger**: How long an unused Mount Pod stays up after the last workload pod on its node stops using it.
 
 **Drain**: A stopping Mount Pod waiting for its upload queue to empty, bounded by the drain timeout. A timeout leaves pending writes in the Cache and emits a `DrainTimeout` Event.

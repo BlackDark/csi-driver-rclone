@@ -33,6 +33,13 @@ All series also come with the Go runtime and process collectors (`go_*`, `proces
 | `csi_rclone_token_writebacks_total` | counter | `result` | Refreshed OAuth tokens reported by Mount Pods: `written`, `unchanged`, `stale` (a later token was already stored), `error` |
 | `csi_rclone_token_lock_wait_seconds` | histogram | | Time a Mount Pod waited for the token refresh Lease |
 | `csi_rclone_adoptions_total` | counter | `result` | Mounts found when the node plugin starts: `adopted` or `cleaned` (not adoptable, removed) |
+| `csi_rclone_cache_dirs` | gauge | `state` | hostPath Cache dirs under `cacheRoot` from the last Cache scan: `mounted` (a Mount Pod on this node uses it), and either `unmounted` (no Mount Pod; orphan detection off) or `idle` (no Mount Pod, its PV exists) and `orphan` (no PV) |
+| `csi_rclone_cache_bytes` | gauge | `state` | Disk usage of those dirs (allocated blocks) |
+| `csi_rclone_cache_dirty_dirs` | gauge | `state` | Those dirs holding unuploaded items, or metadata the scan could not read; an `orphan` here is stranded data that is never removed |
+| `csi_rclone_cache_inactive_seconds_max` | gauge | `state` | Longest time since the last write of any dir in the state |
+| `csi_rclone_cache_scan_timestamp_seconds` | gauge | | Unix time of the last finished Cache scan |
+| `csi_rclone_cache_scan_errors_total` | counter | | Cache scan errors: unreadable dirs, failed Mount Pod listing |
+| `csi_rclone_cache_removals_total` | counter | `result` | Orphaned Caches removed (`cacheScan.orphans.removeAfter`): `removed` or `error` |
 | `csi_rclone_workload_heals_total` | counter | `result` | Workload pods handled by healing after a lost Mount Pod (`mountPod.healWorkloads`): `evicted`, `skipped` (no controller), `blocked` (PDB or API error) |
 
 The node is the scrape target's `node` label (added by the ServiceMonitor relabeling).

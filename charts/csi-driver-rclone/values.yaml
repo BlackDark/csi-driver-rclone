@@ -12,8 +12,23 @@ imagePullSecrets: []
 # Host path of the kubelet root dir; k0s and some distros differ.
 kubeletDir: /var/lib/kubelet
 
-# Host dir holding the default hostPath Caches, one subdir per volume.
+# Host dir holding the default hostPath Caches, one subdir per volume. It belongs
+# to the driver: put nothing else in it.
 cacheRoot: /var/lib/rclone-csi/cache
+
+# The node plugin measures the hostPath Caches under cacheRoot for the
+# csi_rclone_cache_* metrics. Orphaned Caches: docs/operations.md.
+cacheScan:
+  # How often; 0s turns the scan and its metrics off.
+  interval: 1h
+  orphans:
+    # Watch PVs to tell an Orphaned Cache (no PV of this driver) from the Cache of
+    # an idle volume. Grants the node plugin cluster-wide persistentvolumes get,
+    # list and watch.
+    detect: false
+    # Remove Orphaned Caches with no write for this long and no pending uploads;
+    # 0s keeps them. Needs detect. Deleted Caches cannot be recovered.
+    removeAfter: 0s
 
 logLevel: info
 

@@ -27,6 +27,7 @@ type Config struct {
 	Linger time.Duration
 	// HealWorkloads evicts controller-owned workload pods whose Mount Pod was lost.
 	HealWorkloads bool
+	CacheScan     CacheScanConfig
 }
 
 // Deps are the side effects, injected so tests can fake them.
@@ -46,6 +47,9 @@ type Deps struct {
 	Metrics *Metrics
 	// Tokens is OAuth token write-back; nil disables it.
 	Tokens *oauthtoken.Manager
+	// PVCacheKeys are the Cache keys of this driver's PVs, ok once the PV list is
+	// synced; nil turns orphan detection off.
+	PVCacheKeys func() (keys map[string]bool, ok bool)
 }
 
 // Server is the CSI Node service.
@@ -63,6 +67,8 @@ type Server struct {
 	dead map[string]string
 	refs map[string]*corev1.ObjectReference
 	bg   sync.WaitGroup
+	// orphansSeen are the Orphaned Caches of the last scan; only the scan reads it.
+	orphansSeen map[string]bool
 }
 
 // New returns a Server; nil Users, PrepareDir, MountInfo, Statfs, Clock or Metrics get the defaults.

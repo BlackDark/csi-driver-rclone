@@ -54,7 +54,11 @@ func TestNodeFlags(t *testing.T) {
 		p.Resources.Requests.Memory().String() != "64Mi" || f.cfg.HealWorkloads {
 		t.Errorf("flags: %+v", f.cfg)
 	}
-	for _, args := range [][]string{{}, {"--mount-image=img", "--mount-uid=0"}, {"--mount-image=img", "--mount-tolerations=x"}, {"--mount-image=img", "--mount-resources=x"}} {
+	for _, args := range [][]string{
+		{}, {"--mount-image=img", "--mount-uid=0"}, {"--mount-image=img", "--mount-tolerations=x"}, {"--mount-image=img", "--mount-resources=x"},
+		{"--mount-image=img", "--cache-orphan-remove-after=24h"},
+		{"--mount-image=img", "--cache-orphan-detection", "--cache-scan-interval=0"},
+	} {
 		if _, err := parseNodeFlags(args, io.Discard); err == nil {
 			t.Errorf("%v accepted", args)
 		}

@@ -36,6 +36,30 @@ Risks:
 - A StatefulSet pod with a single replica and a PDB of `minAvailable: 1` is never evicted; it gets `HealBlocked`.
 - RBAC: the node plugin gains cluster-wide pods `get` and `pods/eviction` `create`. A compromised node plugin, already privileged on its node, could then evict pods anywhere in the cluster.
 
+## Cache scan and Orphaned Caches
+
+The hostPath Cache of a volume stays on the node after its Mount Pod stops, so the next Mount Pod finds it. Nothing removes it when the volume itself is gone: a deleted PV, a changed volume handle, or an Inline Volume whose Drain timed out. Two more cases are reported but never removed: the Cache of an RWX volume that no longer runs on this node stays `idle` while its PV exists, and a changed `cacheRoot` leaves the old dir unscanned. rclone's own limits (`vfs-cache-max-size`, `vfs-cache-max-age`) only apply inside a running Mount Pod, so such a dir only shows as a slowly filling disk.
+
+The node plugin scans `cacheRoot` every `cacheScan.interval` (default `1h`, node flag `--cache-scan-interval`; `0s` turns it off) and reports the `csi_rclone_cache_*` [metrics](reference/metrics.md). Only dirs directly under `cacheRoot` whose name is a Cache key (16 hex characters) count; symlinks are not followed. `cacheRoot` belongs to the driver: put nothing else in it. Caches in a `cacheVolume` are not scanned.
+
+Without more access, the plugin cannot tell a deleted volume from one that is idle, so a Cache without a Mount Pod is `unmounted`. `cacheScan.orphans.detect=true` (`--cache-orphan-detection`) adds a PV watch: a Cache whose volume handle no PV of this driver has is an Orphaned Cache (`orphan`), the rest are `idle`. Each newly found orphan is logged with its key, size, time since the last write and whether it holds unuploaded data.
+
+`cacheScan.orphans.removeAfter` (`--cache-orphan-remove-after`, needs `detect`) removes an Orphaned Cache when all of these hold:
+
+- it was an orphan on this scan and the one before,
+- no file or dir in it was written for `removeAfter`,
+- rclone's metadata (`vfsMeta/`) marks no item as dirty, and every item and dir could be read,
+- it is still an orphan when checked again under the volume's lock, which a publish holds while it prepares the Cache dir.
+
+Each removal is logged with the dir, size and time since the last write. To find the volume of a Cache key, hash the volume handle: `printf %s <handle> | sha256sum | cut -c1-16`.
+
+Risks:
+- Data loss. A deleted Cache cannot be recovered. A PV recreated with the same volume handle after the removal starts with an empty Cache. Pick a `removeAfter` well above the time you might take to recreate a PV, for example `168h`.
+- The dirty check reads rclone's `vfsMeta` JSON, which is internal to rclone. A format it cannot read counts as dirty, so the Cache is kept.
+- An orphan holding unuploaded data is never removed. To upload it, create a PV with the same volume handle and mount it on that node; rclone uploads the pending items when the Mount Pod starts. Otherwise delete the dir by hand.
+- RBAC: `detect` grants the node plugin cluster-wide `persistentvolumes` `get`, `list` and `watch`. PVs carry no Secrets, but they show every volume handle, volume attributes and claim in the cluster.
+- Cost: each scan walks every Cache and stats every file; a Cache with hundreds of thousands of files takes a while. Raise `interval` on such nodes.
+
 ## OAuth tokens and git rollouts
 
 Backends with OAuth (Box, OneDrive, Google Drive, Dropbox, …) keep a `token` line in `configData`. rclone refreshes it inside the Mount Pod; Box refresh tokens work once, OneDrive rotates them. Token Write-back (on by default, ADR 0004) stores each refreshed token in a Token Secret in the driver namespace, so a new Mount Pod starts from the newest token and two processes on one token never refresh at the same time.
