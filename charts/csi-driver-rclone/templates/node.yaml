@@ -62,6 +62,9 @@ spec:
             - --drain-timeout={{ .Values.mountPod.drainTimeout }}
             - --unmount-wait={{ .Values.mountPod.unmountWait }}
             - --heal-workloads={{ .Values.mountPod.healWorkloads.enabled }}
+            - --cache-scan-interval={{ .Values.cacheScan.interval }}
+            - --cache-orphan-detection={{ .Values.cacheScan.orphans.detect }}
+            - --cache-orphan-remove-after={{ .Values.cacheScan.orphans.removeAfter }}
             - --log-level={{ .Values.logLevel }}
             - --metrics-addr={{ if .Values.metrics.enabled }}:{{ .Values.metrics.port }}{{ end }}
           env:

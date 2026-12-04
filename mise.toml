@@ -19,6 +19,9 @@ run = [
   "helm lint --strict charts/csi-driver-rclone",
   "helm template t charts/csi-driver-rclone > /dev/null",
   "helm template t charts/csi-driver-rclone --set mountPod.healWorkloads.enabled=true | grep -q 'pods/eviction'",
+  # the controller always reads PVs; orphan detection adds the node plugin's rule
+  "test \"$(helm template t charts/csi-driver-rclone | grep -c 'resources: \\[persistentvolumes\\]')\" = 1",
+  "test \"$(helm template t charts/csi-driver-rclone --set cacheScan.orphans.detect=true | grep -c 'resources: \\[persistentvolumes\\]')\" = 2",
   # no --api-versions: offline renderers (Flux diff tools, CI) never see the cluster's CRDs
   "test \"$(helm template t charts/csi-driver-rclone --set metrics.serviceMonitor.enabled=true --set metrics.podMonitor.enabled=true --set metrics.dashboard.enabled=true | grep -c '^kind: ServiceMonitor$')\" = 1",
   "test \"$(helm template t charts/csi-driver-rclone --set metrics.serviceMonitor.enabled=true --set metrics.podMonitor.enabled=true --set metrics.dashboard.enabled=true | grep -c '^kind: PodMonitor$')\" = 1",

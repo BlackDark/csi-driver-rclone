@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/client-go/informers"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
@@ -31,13 +32,14 @@ import (
 var version = "dev"
 
 type nodeFlags struct {
-	endpoint    string
-	cfg         node.Config
-	uid, gid    int64
-	tolerations string
-	resources   string
-	metricsAddr string
-	logLevel    slog.Level
+	endpoint      string
+	detectOrphans bool
+	cfg           node.Config
+	uid, gid      int64
+	tolerations   string
+	resources     string
+	metricsAddr   string
+	logLevel      slog.Level
 }
 
 func parseNodeFlags(args []string, stderr io.Writer) (nodeFlags, error) {
@@ -61,6 +63,9 @@ func parseNodeFlags(args []string, stderr io.Writer) (nodeFlags, error) {
 	fs.DurationVar(&p.DrainTimeout, "drain-timeout", 5*time.Minute, "Mount Pod upload drain bound on stop")
 	fs.DurationVar(&p.UnmountWait, "unmount-wait", 30*time.Second, "Mount Pod wait for the external unmount after draining")
 	fs.BoolVar(&f.cfg.HealWorkloads, "heal-workloads", false, "evict controller-owned workload pods whose Mount Pod was lost, so they remount")
+	fs.DurationVar(&f.cfg.CacheScan.Interval, "cache-scan-interval", time.Hour, "how often to measure the hostPath Caches; 0 turns the scan off")
+	fs.BoolVar(&f.detectOrphans, "cache-orphan-detection", false, "watch PVs to tell Orphaned Caches from idle ones (cluster-wide PV read)")
+	fs.DurationVar(&f.cfg.CacheScan.RemoveOrphansAfter, "cache-orphan-remove-after", 0, "remove Orphaned Caches with no write for this long; 0 keeps them")
 	fs.StringVar(&f.metricsAddr, "metrics-addr", ":9809", "address for /metrics; empty disables")
 	fs.TextVar(&f.logLevel, "log-level", slog.LevelInfo, "log level")
 	if err := fs.Parse(args); err != nil {
@@ -78,6 +83,10 @@ func (f *nodeFlags) finish(fs *flag.FlagSet) error {
 		return fmt.Errorf("node: --node-id, --namespace and --mount-image are required")
 	case f.uid <= 0 || f.gid <= 0:
 		return fmt.Errorf("node: --mount-uid and --mount-gid must be non-root")
+	case f.detectOrphans && f.cfg.CacheScan.Interval <= 0:
+		return fmt.Errorf("node: --cache-orphan-detection needs --cache-scan-interval")
+	case f.cfg.CacheScan.RemoveOrphansAfter > 0 && !f.detectOrphans:
+		return fmt.Errorf("node: --cache-orphan-remove-after needs --cache-orphan-detection")
 	}
 	p.UID, p.GID = f.uid, f.gid
 	if f.tolerations != "" {
@@ -110,25 +119,36 @@ func runNode(args []string, stderr io.Writer) error {
 	reg := metrics.NewRegistry()
 	nm := node.NewMetrics(reg)
 	tokens := tokenManager(cs, f.cfg, nm, log)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+	var pvKeys func() (map[string]bool, bool)
+	pvSynced := func() bool { return true }
+	if f.detectOrphans {
+		pvKeys, pvSynced = watchPVCacheKeys(ctx, cs)
+	}
 	srv := node.New(f.cfg, node.Deps{
-		Kube:    node.NewKube(cs, f.cfg.Pod.Namespace),
-		Mounter: node.NewBindMounter(),
-		Fuse:    node.RealFuse{},
-		Handoff: node.RealHandoff{},
-		Log:     log,
-		Metrics: nm,
-		Tokens:  tokens,
+		Kube:        node.NewKube(cs, f.cfg.Pod.Namespace),
+		Mounter:     node.NewBindMounter(),
+		Fuse:        node.RealFuse{},
+		Handoff:     node.RealHandoff{},
+		Log:         log,
+		Metrics:     nm,
+		Tokens:      tokens,
+		PVCacheKeys: pvKeys,
 	})
 	reg.MustRegister(srv.Collector())
 	rpc := metrics.NewGRPC(reg)
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
-	defer stop()
 	metrics.ServeBackground(ctx, f.metricsAddr, metrics.Handler(reg, nil), log)
 	if err := srv.Adopt(ctx); err != nil {
 		return fmt.Errorf("node: %w", err)
 	}
 	watchMountPods(ctx, cs, f.cfg, srv)
 	watchTokenSecrets(ctx, cs, f.cfg, tokens)
+	go func() {
+		if cache.WaitForCacheSync(ctx.Done(), pvSynced) {
+			srv.RunCacheScans(ctx)
+		}
+	}()
 	return csiserver.Serve(ctx, f.endpoint, log, func(g *grpc.Server) {
 		csi.RegisterIdentityServer(g, &identity.Server{Version: version})
 		csi.RegisterNodeServer(g, srv)
@@ -147,6 +167,27 @@ func watchMountPods(ctx context.Context, cs kubernetes.Interface, cfg node.Confi
 		DeleteFunc: func(o any) { podChanged(srv, o, true) },
 	})
 	factory.Start(ctx.Done())
+}
+
+// watchPVCacheKeys reads the Cache keys of this driver's PVs from a cluster-wide PV
+// informer; keys reports ok false until it has synced.
+func watchPVCacheKeys(ctx context.Context, cs kubernetes.Interface) (keys func() (map[string]bool, bool), synced func() bool) {
+	factory := informers.NewSharedInformerFactory(cs, 0)
+	inf := factory.Core().V1().PersistentVolumes()
+	lister := inf.Lister()
+	synced = inf.Informer().HasSynced
+	factory.Start(ctx.Done())
+	keys = func() (map[string]bool, bool) {
+		if !synced() {
+			return nil, false
+		}
+		pvs, err := lister.List(labels.Everything())
+		if err != nil {
+			return nil, false
+		}
+		return node.PVCacheKeys(pvs), true
+	}
+	return keys, synced
 }
 
 func podChanged(srv *node.Server, o any, deleted bool) {

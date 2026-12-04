@@ -21,6 +21,9 @@ var (
 		"csi_rclone_requests_total", "csi_rclone_request_duration_seconds_bucket", "csi_rclone_mount_pods",
 		"csi_rclone_mount_pod_info", "csi_rclone_mount_healthy", "csi_rclone_drain_total",
 		"csi_rclone_mount_lost_total", "csi_rclone_adoptions_total", "csi_rclone_workload_heals_total",
+		"csi_rclone_cache_dirs", "csi_rclone_cache_bytes", "csi_rclone_cache_dirty_dirs",
+		"csi_rclone_cache_inactive_seconds_max", "csi_rclone_cache_scan_timestamp_seconds",
+		"csi_rclone_cache_scan_errors_total", "csi_rclone_cache_removals_total",
 	}
 	controllerSeries = []string{"csi_rclone_requests_total", "csi_rclone_request_duration_seconds_bucket"}
 	mountSeries      = []string{

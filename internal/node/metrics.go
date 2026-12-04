@@ -5,6 +5,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/BlackDark/csi-driver-rclone/internal/cachescan"
 	"github.com/BlackDark/csi-driver-rclone/internal/metrics"
 )
 
@@ -33,6 +34,12 @@ const (
 
 var healResults = []string{HealEvicted, HealSkipped, HealBlocked}
 
+// Orphaned Cache removal results in csi_rclone_cache_removals_total.
+const (
+	removalRemoved = "removed"
+	removalError   = "error"
+)
+
 // Metrics are the node plugin's event counters.
 type Metrics struct {
 	drain     *prometheus.CounterVec
@@ -41,6 +48,14 @@ type Metrics struct {
 	heals     *prometheus.CounterVec
 	tokenSave *prometheus.CounterVec
 	tokenWait prometheus.Histogram
+
+	cacheDirs       *prometheus.GaugeVec
+	cacheBytes      *prometheus.GaugeVec
+	cacheDirty      *prometheus.GaugeVec
+	cacheInactive   *prometheus.GaugeVec
+	cacheScanTime   prometheus.Gauge
+	cacheScanErrors prometheus.Counter
+	cacheRemovals   *prometheus.CounterVec
 }
 
 // Token write-back results in csi_rclone_token_writebacks_total.
@@ -71,6 +86,32 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 			Help:    "Time a Mount Pod waited for the OAuth token refresh Lease.",
 			Buckets: []float64{0.05, 0.25, 1, 5, 15, 45},
 		}),
+		cacheDirs: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Namespace: metrics.Namespace, Name: "cache_dirs", Help: "hostPath Cache dirs on this node by state.",
+		}, []string{"state"}),
+		cacheBytes: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Namespace: metrics.Namespace, Name: "cache_bytes", Help: "Disk usage of the hostPath Caches on this node by state.",
+		}, []string{"state"}),
+		cacheDirty: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Namespace: metrics.Namespace, Name: "cache_dirty_dirs",
+			Help: "hostPath Cache dirs holding unuploaded or unreadable items, by state.",
+		}, []string{"state"}),
+		cacheInactive: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Namespace: metrics.Namespace, Name: "cache_inactive_seconds_max",
+			Help: "Longest time since the last write of a hostPath Cache dir, by state.",
+		}, []string{"state"}),
+		cacheScanTime: prometheus.NewGauge(prometheus.GaugeOpts{
+			Namespace: metrics.Namespace, Name: "cache_scan_timestamp_seconds", Help: "Unix time of the last finished Cache scan.",
+		}),
+		cacheScanErrors: prometheus.NewCounter(prometheus.CounterOpts{
+			Namespace: metrics.Namespace, Name: "cache_scan_errors_total", Help: "Errors during Cache scans.",
+		}),
+		cacheRemovals: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Namespace: metrics.Namespace, Name: "cache_removals_total", Help: "Orphaned Cache removals by result.",
+		}, []string{"result"}),
+	}
+	for _, r := range []string{removalRemoved, removalError} {
+		m.cacheRemovals.WithLabelValues(r)
 	}
 	for _, r := range tokenResults {
 		m.tokenSave.WithLabelValues(r)
@@ -85,7 +126,8 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 		m.adoptions.WithLabelValues(r)
 	}
 	if reg != nil {
-		reg.MustRegister(m.drain, m.lost, m.adoptions, m.heals, m.tokenSave, m.tokenWait)
+		reg.MustRegister(m.drain, m.lost, m.adoptions, m.heals, m.tokenSave, m.tokenWait,
+			m.cacheDirs, m.cacheBytes, m.cacheDirty, m.cacheInactive, m.cacheScanTime, m.cacheScanErrors, m.cacheRemovals)
 	}
 	return m
 }
@@ -95,6 +137,16 @@ func (m *Metrics) TokenSaved(result string) { m.tokenSave.WithLabelValues(result
 
 // TokenLockWaited observes one refresh Lease wait.
 func (m *Metrics) TokenLockWaited(d time.Duration) { m.tokenWait.Observe(d.Seconds()) }
+
+func (m *Metrics) cacheScanned(totals map[cachescan.State]cachescan.Totals, at time.Time) {
+	for st, t := range totals {
+		m.cacheDirs.WithLabelValues(string(st)).Set(float64(t.Dirs))
+		m.cacheBytes.WithLabelValues(string(st)).Set(float64(t.Bytes))
+		m.cacheDirty.WithLabelValues(string(st)).Set(float64(t.Dirty))
+		m.cacheInactive.WithLabelValues(string(st)).Set(t.MaxInactive.Seconds())
+	}
+	m.cacheScanTime.Set(float64(at.Unix()))
+}
 
 var (
 	descPods = prometheus.NewDesc(metrics.Namespace+"_mount_pods",

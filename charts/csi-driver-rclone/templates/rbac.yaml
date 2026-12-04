@@ -68,6 +68,12 @@ rules:
     resources: [pods/eviction]
     verbs: [create]
   {{- end }}
+  {{- if .Values.cacheScan.orphans.detect }}
+  # Orphaned Cache detection (cacheScan.orphans.detect): a Cache without a PV is an orphan.
+  - apiGroups: [""]
+    resources: [persistentvolumes]
+    verbs: [get, list, watch]
+  {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

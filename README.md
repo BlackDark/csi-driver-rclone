@@ -26,7 +26,7 @@ Works:
 - Static, Dynamic (one templated subpath per PVC) and Inline Volumes.
 - Any rclone backend, nested remotes (crypt over OneDrive, union) and encrypted configs (`configData` + `configPassword`).
 - ReadWriteMany across nodes, with one Mount Pod and Cache per node.
-- Cache on hostPath (default, survives Mount Pod replacement) or any volume source (`cacheVolume`).
+- Cache on hostPath (default, survives Mount Pod replacement) or any volume source (`cacheVolume`). Cache disk usage is in the metrics; Orphaned Caches can be detected and removed, opt-in ([operations](docs/operations.md#cache-scan-and-orphaned-caches)).
 - OAuth backends with single-use or rotating refresh tokens (Box, OneDrive): refreshed tokens are written back to a driver-owned Token Secret and one refresher at a time holds a Lease, so the next Mount Pod and other volumes on the same token keep working ([ADR 0004](docs/adr/0004-oauth-token-write-back.md)).
 - Upload drain on stop, bounded by a timeout. A crashed Mount Pod is recreated, and the pods that used it get a `MountLost` Event and must be restarted ([ADR 0003](docs/adr/0003-mount-pod-crash-recovery.md)), or are evicted for their controller to recreate with `mountPod.healWorkloads.enabled` ([healing](docs/operations.md#workload-healing)).
 - Prometheus metrics for every component, with optional ServiceMonitor, PodMonitor and Grafana dashboard ([metrics](docs/reference/metrics.md)).
