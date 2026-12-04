@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/BlackDark/csi-driver-rclone/compare/v0.3.1...v0.4.0) (2026-12-04)
+
+
+### Features
+
+* report hostPath Cache usage and remove Orphaned Caches opt-in ([69d7f15](https://github.com/BlackDark/csi-driver-rclone/commit/69d7f1572aa1b113a429b5b1ca9d2612c52ca91c)), closes [#44](https://github.com/BlackDark/csi-driver-rclone/issues/44)
+
+
+### Refactoring
+
+* **node:** key the volume lock by Cache key ([ff5af2f](https://github.com/BlackDark/csi-driver-rclone/commit/ff5af2f6d43b5ff2f145e13121b2e560cd1340dc))
+
 ## [0.3.1](https://github.com/BlackDark/csi-driver-rclone/compare/v0.3.0...v0.3.1) (2026-11-30)
 
 
