@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.1](https://github.com/BlackDark/csi-driver-rclone/compare/v0.4.0...v0.4.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **deps:** update all digest updates ([#47](https://github.com/BlackDark/csi-driver-rclone/issues/47)) ([01d4880](https://github.com/BlackDark/csi-driver-rclone/commit/01d488070b9a240a42376f6cfd3055e3c276f179))
+* **deps:** update module github.com/onsi/ginkgo/v2 to v2.35.0 ([#53](https://github.com/BlackDark/csi-driver-rclone/issues/53)) ([74fc431](https://github.com/BlackDark/csi-driver-rclone/commit/74fc431e074e2662faab46420ed49a53d8a47967))
+* **deps:** update module golang.org/x/crypto to v0.60.0 ([#54](https://github.com/BlackDark/csi-driver-rclone/issues/54)) ([586e19d](https://github.com/BlackDark/csi-driver-rclone/commit/586e19d10e2e83c60d17340193edc6791ff7b862))
+
 ## [0.4.0](https://github.com/BlackDark/csi-driver-rclone/compare/v0.3.1...v0.4.0) (2026-12-04)
 
 
