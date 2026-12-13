@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
         - name: minio
-          image: cgr.dev/chainguard/minio:latest@sha256:8f5871e8b468f4495c6c25abd7823e8b41dd8e74eb3c6befc0447a22bcb24ad5
+          image: cgr.dev/chainguard/minio:latest@sha256:9e0fad30710a7b9d362aeb2f730cf6b431906dd1a67ed8f21b092af81f3f1513
           imagePullPolicy: IfNotPresent
           args: [server, /data]
           env:
@@ -58,7 +58,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: mc
-          image: cgr.dev/chainguard/minio-client:latest@sha256:968e5d0384070b670a1042207aed7f86eece5fb9e0f7cb5cfa81c9decb6b60e3
+          image: cgr.dev/chainguard/minio-client:latest@sha256:83dc28c5f83874025e4343d33d228ed0a2f0c45346f6b0168bffb6ed35d68e67
           imagePullPolicy: IfNotPresent
           args: [mb, --ignore-existing, e2e/e2e-bucket]
           env:
