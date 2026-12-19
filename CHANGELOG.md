@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.4.1](https://github.com/BlackDark/csi-driver-rclone/compare/v0.4.0...v0.4.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** update all digest updates ([#47](https://github.com/BlackDark/csi-driver-rclone/issues/47)) ([01d4880](https://github.com/BlackDark/csi-driver-rclone/commit/01d488070b9a240a42376f6cfd3055e3c276f179))
+* **deps:** update all digest updates ([#58](https://github.com/BlackDark/csi-driver-rclone/issues/58)) ([18439ce](https://github.com/BlackDark/csi-driver-rclone/commit/18439ce554f7a66b5de374290f06d835b94ab510))
+* **deps:** update go modules (non-major) ([#66](https://github.com/BlackDark/csi-driver-rclone/issues/66)) ([97d1b40](https://github.com/BlackDark/csi-driver-rclone/commit/97d1b40a7325194563274720f4b572d6d91e057d))
+* **deps:** update go modules (non-major) ([#90](https://github.com/BlackDark/csi-driver-rclone/issues/90)) ([4d7de62](https://github.com/BlackDark/csi-driver-rclone/commit/4d7de6257681a439264435be37b0f0ef572608ff))
+* **deps:** update go modules (non-major) ([#96](https://github.com/BlackDark/csi-driver-rclone/issues/96)) ([b97338e](https://github.com/BlackDark/csi-driver-rclone/commit/b97338ebea668732036dab328d27aad3aea05663))
+* **deps:** update kubernetes monorepo to v0.37.4 ([#62](https://github.com/BlackDark/csi-driver-rclone/issues/62)) ([012aae5](https://github.com/BlackDark/csi-driver-rclone/commit/012aae5367caa741e5b4755e6ec319901b1dfd0a))
+* **deps:** update module github.com/onsi/ginkgo/v2 to v2.35.0 ([#53](https://github.com/BlackDark/csi-driver-rclone/issues/53)) ([74fc431](https://github.com/BlackDark/csi-driver-rclone/commit/74fc431e074e2662faab46420ed49a53d8a47967))
+* **deps:** update module golang.org/x/crypto to v0.60.0 ([#54](https://github.com/BlackDark/csi-driver-rclone/issues/54)) ([586e19d](https://github.com/BlackDark/csi-driver-rclone/commit/586e19d10e2e83c60d17340193edc6791ff7b862))
+* **deps:** update module golang.org/x/crypto to v0.61.0 ([#67](https://github.com/BlackDark/csi-driver-rclone/issues/67)) ([9ed6e43](https://github.com/BlackDark/csi-driver-rclone/commit/9ed6e4366305652bd8b9d3d8f969c5324db121d6))
+
 ## [0.4.0](https://github.com/BlackDark/csi-driver-rclone/compare/v0.3.1...v0.4.0) (2026-12-04)
 
 
