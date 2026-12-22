@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -207,20 +208,8 @@ func TestMountPodCrash(t *testing.T) {
 		p, err := cs.CoreV1().Pods(driverNS()).Get(ctx, old.Name, metav1.GetOptions{})
 		return err == nil && p.UID != old.UID && p.Status.Phase == corev1.PodRunning, nil
 	})
-	poll(ctx, t, "pod volumeHealth Inaccessible", func() (bool, error) {
-		p, err := cs.CoreV1().Pods(appNS).Get(ctx, pod.Name, metav1.GetOptions{})
-		if err != nil {
-			return false, err
-		}
-		for _, vh := range p.Status.VolumeHealth {
-			for _, c := range vh.HealthConditions {
-				if c.Status == corev1.VolumeHealthInaccessible {
-					t.Logf("volumeHealth: %s %s", c.Reason, c.Message)
-					return true, nil
-				}
-			}
-		}
-		return false, nil
+	poll(ctx, t, "pod volume health Inaccessible", func() (bool, error) {
+		return podVolumeInaccessible(ctx, t, cs, appNS, pod.Name)
 	})
 
 	// The documented remedy: restart the pod. It mounts through the new Mount Pod.
@@ -271,4 +260,37 @@ func TestAdoptedMountPodCrash(t *testing.T) {
 	t.Log("adopted Mount Pod crash: recreated at once, workload pod notified")
 	deletePod(ctx, t, cs, pod.Name)
 	poll(ctx, t, "Mount Pod gone", func() (bool, error) { return countMount(ctx, t, cs, vol) == 0, nil })
+}
+
+// podVolumeInaccessible reads the pod as JSON: kubelet writes status.volumeHealth up to
+// Kubernetes 1.37 and status.volumeStatuses from 1.38, and k8s.io/api has only one of them.
+func podVolumeInaccessible(ctx context.Context, t *testing.T, cs kubernetes.Interface, ns, name string) (bool, error) {
+	raw, err := cs.CoreV1().RESTClient().Get().Namespace(ns).Resource("pods").Name(name).DoRaw(ctx)
+	if err != nil {
+		return false, err
+	}
+	var p struct {
+		Status struct {
+			VolumeHealth   []corev1.VolumeHealthStatus `json:"volumeHealth"`
+			VolumeStatuses []corev1.PodVolumeStatus    `json:"volumeStatuses"`
+		} `json:"status"`
+	}
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return false, err
+	}
+	health := p.Status.VolumeHealth
+	for _, v := range p.Status.VolumeStatuses {
+		if v.HealthStatus != nil {
+			health = append(health, *v.HealthStatus)
+		}
+	}
+	for _, h := range health {
+		for _, c := range h.HealthConditions {
+			if c.Status == corev1.VolumeHealthInaccessible {
+				t.Logf("volume health: %s %s", c.Reason, c.Message)
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
