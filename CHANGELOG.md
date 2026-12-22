@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/BlackDark/csi-driver-rclone/compare/v0.4.1...v0.4.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **e2e:** read volume health from either pod status field ([#105](https://github.com/BlackDark/csi-driver-rclone/issues/105)) ([1b71aa7](https://github.com/BlackDark/csi-driver-rclone/commit/1b71aa74db79f6bcad7e5e2613e36808a7a28bdc))
+
 ## [0.4.1](https://github.com/BlackDark/csi-driver-rclone/compare/v0.4.0...v0.4.1) (2026-12-22)
 
 
