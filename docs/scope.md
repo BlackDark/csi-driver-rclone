@@ -39,7 +39,7 @@ What the driver does, what it does not do, and why. Terms are defined in [GLOSSA
 | Deleting remote data on PVC delete | It is risky and rarely wanted. | Planned for later. The design keeps it possible. |
 | rc API, `vfs/refresh` trigger | No credentialed control endpoint. | Rely on `poll-interval`. A driver-level refresh trigger may come later. |
 | Capacity, quotas, snapshots, cloning, expansion | Remotes have no block semantics. | None. |
-| mergerfs or composing with other drivers | Out of scope. | rclone `union` remote. Composition will be designed in `csi-driver-mergerfs`. |
+| mergerfs or composing with other drivers | Out of scope. | rclone `union` remote, or [csi-driver-mergerfs](https://github.com/BlackDark/csi-driver-mergerfs) over this driver's volumes. |
 | Windows nodes, Kubernetes < 1.34 | Not targeted. The bundled external-provisioner v6 needs the `storage/v1` VolumeAttributesClass API (Kubernetes 1.34). | None. |
 | Restarting a live Mount Pod on driver upgrade | It would break running pods. A FUSE connection cannot be handed to a new rclone (ADR 0003). | It upgrades on node reboot, drain, or reuse after the Linger expires. |
 

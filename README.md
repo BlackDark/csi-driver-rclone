@@ -187,7 +187,7 @@ mise run e2e        # kind + MinIO end to end; cluster csi-rclone-e2e
 mise run e2e:down
 ```
 
-CI runs e2e only weekly on `main`, and on manual runs: Actions → CI → Run workflow, pick the branch (a PR branch works; the result shows on the PR). Every other job runs on each PR and push.
+CI runs e2e only weekly on `main`, on manual runs (Actions → CI → Run workflow, pick the branch; a PR branch works, the result shows on the PR) and on every release. Every other job runs on each push to `main` and on PRs that touch its area; docs-only PRs skip them.
 
 Release: merge the release PR. On every push to `main`, release-please (`.github/workflows/release-please.yml`) keeps a release PR open that bumps the version from Conventional Commits (pre-1.0: `feat` → minor, `fix` → patch, `!` → minor), updates `CHANGELOG.md` and sets `version` and `appVersion` in `charts/csi-driver-rclone/Chart.yaml`. Merging it tags `vX.Y.Z`, creates the GitHub release with the changelog, and calls `release.yml`: it fails unless the tag commit is on `main` with a CI run there that passed `check` (`hack/release/check-main-ci.sh`, waits while that run is in progress) and the tag equals the chart version (`hack/release/check-version.sh`), runs the full CI including e2e, then publishes image tags `X.Y.Z`, `X.Y`, `latest` and the chart. Never push release tags by hand. A manual run of `release.yml` on a branch publishes image tag `edge` only.
 

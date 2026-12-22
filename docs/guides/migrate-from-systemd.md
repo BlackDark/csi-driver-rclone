@@ -75,7 +75,7 @@ kubectl -n media create secret generic media-rclone \
 shred -u config-pass.txt
 ```
 
-The OneDrive token refreshes inside the Mount Pod but is not written back to the Secret. If the refresh token expires after a long outage, re-run `rclone config reconnect` locally and update the Secret.
+The OneDrive token refreshes inside the Mount Pod and is stored in a Token Secret in the driver namespace, not in this Secret ([operations](../operations.md#oauth-tokens-and-git-rollouts)). If the refresh token expires after a long outage, re-run `rclone config reconnect` locally and update this Secret.
 
 ## 2. Volume
 
@@ -189,5 +189,5 @@ On the same node the job reuses the running Mount Pod, so a `mv` is a rename in 
 
 ## Not covered
 
-- mergerfs (local disk plus remote): out of scope. Use an rclone `union` remote in `configData`; composing with other drivers is planned as `csi-driver-mergerfs`.
+- mergerfs (local disk plus remote): out of scope. Use an rclone `union` remote in `configData`, or pool this volume with local disks using [csi-driver-mergerfs](https://github.com/BlackDark/csi-driver-mergerfs).
 - A `vfs/refresh` trigger: not available; lower `poll-interval` instead.
