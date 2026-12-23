@@ -14,7 +14,7 @@ run = [
   # go list skips gitignored refs/ (own go.mod); raw block escapes mise templating
   '{% raw %}out=$(gofmt -l $(go list -f "{{.Dir}}" ./...)); test -z "$out" || { echo "$out"; exit 1; }{% endraw %}',
   "go vet ./...",
-  "go vet -tags e2e ./test/e2e/", # compile only; e2e itself runs on release PRs, releases and weekly
+  "go test -c -tags e2e -o /dev/null ./test/e2e/", # compile only; e2e itself runs on release PRs, releases and weekly
   "golangci-lint run",
   "go test ./...",
   "helm lint --strict charts/csi-driver-rclone",
