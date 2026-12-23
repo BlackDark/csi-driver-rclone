@@ -1,8 +1,9 @@
 # Rulesets require one check only: `check`, the gate over every job below.
-# e2e (kind, ~6-10 min) never runs on PRs or pushes: weekly on main, manual runs (Run workflow
-# on any branch, also a PR's; its `check` then reports on the PR head) and every
-# release (release.yml calls this workflow with e2e: true, release: true). PRs run only matching
-# code and lint areas; main runs every area. release.yml also needs this workflow's `check` on main.
+# e2e (kind, ~6-10 min) runs on release-please PRs, so a failure blocks the release before a tag
+# exists; weekly on main; on manual runs (Run workflow on any branch, also a PR's; its `check` then
+# reports on the PR head); and on every release (release.yml calls this workflow with e2e: true,
+# release: true). Other PRs and pushes skip it. PRs run only matching code and lint areas; main
+# runs every area. release.yml also needs this workflow's `check` on main.
 # Go caches: restored except in release runs; saved from main pushes (e2e: also schedule), never PRs or releases.
 # Keyed on go.sum: dependencies dominate compile time and change only with it.
 name: CI
@@ -151,11 +152,12 @@ jobs:
           key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   e2e:
-    # Never on PRs or pushes: schedule, manual run (input e2e), release (workflow_call e2e: true).
+    # Release PRs, schedule, manual run (input e2e), release (workflow_call e2e: true).
     needs: changes
     if: >-
       ${{ needs.changes.outputs.code == 'true'
-      && (github.event_name == 'schedule' || inputs.e2e) }}
+      && (github.event_name == 'schedule' || inputs.e2e
+      || startsWith(github.head_ref, 'release-please--')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     permissions:
