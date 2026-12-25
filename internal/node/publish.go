@@ -51,21 +51,32 @@ func (s *Server) publishLocked(ctx context.Context, id string, spec mountspec.Sp
 		return nil, status.Errorf(codes.Internal, "target %s: %v", target, err)
 	}
 	ref := workloadPod(req.GetVolumeContext())
-	if m := s.getMount(id); m != nil && mounted {
+	m := s.getMount(id)
+	if m != nil && mounted {
 		s.cancelLinger(m)
 		s.addUser(ctx, m, target, ref)
 		return &csi.NodePublishVolumeResponse{}, nil
 	}
-	if m := s.getMount(id); m != nil && m.isGone() {
+	if m != nil && m.isGone() {
 		// This publish got the id lock before recoverMount, which then finds m replaced.
 		targets := s.deps.Users.Targets(id)
-		s.reportLost(m, targets, "its handoff connection closed")
+		_, events := s.reportLost(m, targets, "its handoff connection closed")
+		s.bg.Add(1)
+		go func() { // a slow API server must not delay the replacement
+			defer s.bg.Done()
+			s.emit(events)
+		}()
 		// Deferred: a target this publish remounts is no longer dead and needs no heal.
 		defer func() { s.startHeal(s.deadRefs(targets)) }()
+		s.abort(m)
+		m = nil
 	}
-	m, err := s.ensureMount(ctx, id, req.GetVolumeId(), spec)
-	if err != nil {
-		return nil, err
+	if m == nil {
+		if m, err = s.createMount(ctx, id, req.GetVolumeId(), spec); err != nil {
+			return nil, err
+		}
+	} else {
+		s.cancelLinger(m)
 	}
 	opts := []string{"bind"}
 	if readOnly {
@@ -128,16 +139,9 @@ func (s *Server) prepareTarget(target string) (bool, error) {
 	return !notMnt, nil
 }
 
-// ensureMount returns a ready mount for id, starting the FUSE mount, the handoff
-// server, the Mount Pod and its Secret when needed. Failures clean up after themselves.
-func (s *Server) ensureMount(ctx context.Context, id, volumeID string, spec mountspec.Spec) (*fuseMount, error) {
-	if m := s.getMount(id); m != nil {
-		if !m.isGone() {
-			s.cancelLinger(m)
-			return m, nil
-		}
-		s.abort(m)
-	}
+// createMount starts the FUSE mount, the handoff server, the Mount Pod and its Secret for
+// id and returns the ready mount. Failures clean up after themselves.
+func (s *Server) createMount(ctx context.Context, id, volumeID string, spec mountspec.Spec) (*fuseMount, error) {
 	unlockVol := sync.OnceFunc(s.locks.lock(volumeLockKey(volumeID)))
 	defer unlockVol()
 	if err := s.checkExclusive(ctx, id, volumeID); err != nil {

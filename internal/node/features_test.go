@@ -2,6 +2,7 @@ package node
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,8 @@ import (
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"k8s.io/apimachinery/pkg/runtime"
+	k8stesting "k8s.io/client-go/testing"
 	"k8s.io/mount-utils"
 
 	"github.com/BlackDark/csi-driver-rclone/internal/handoff"
@@ -195,5 +198,21 @@ func TestAdoptedMountRecoversWithSpecAndRefs(t *testing.T) {
 	}
 	if h.pods(t) != 1 || decodeUsers(h.usersAnnotation(t, id))[target] == nil {
 		t.Errorf("recreated pod: pods=%d users=%q", h.pods(t), h.usersAnnotation(t, id))
+	}
+}
+
+func TestAFailedUsersAnnotationIsWrittenAgain(t *testing.T) {
+	h := newHarness(t)
+	a, b := filepath.Join(h.dir, "a"), filepath.Join(h.dir, "b")
+	h.publishAs(t, a, "web-0")
+	fail := true
+	h.cs.PrependReactor("patch", "pods", func(k8stesting.Action) (bool, runtime.Object, error) {
+		return fail, nil, errors.New("api server down")
+	})
+	h.publishAs(t, b, "web-1")
+	fail = false
+	h.publishAs(t, b, "web-1")
+	if got := decodeUsers(h.usersAnnotation(t, h.srv.idOf(t, a))); got[b] == nil || got[b].Name != "web-1" {
+		t.Fatalf("users: %v", got)
 	}
 }

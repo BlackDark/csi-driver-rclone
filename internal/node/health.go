@@ -122,7 +122,8 @@ func (s *Server) recoverMount(m *fuseMount, reason string) {
 		return
 	}
 	targets := s.deps.Users.Targets(m.id)
-	refs := s.reportLost(m, targets, reason)
+	refs, events := s.reportLost(m, targets, reason)
+	s.emit(events)
 	// Deferred: heal after the replacement Mount Pod is ready, or once recreating gave up.
 	defer s.startHeal(refs)
 
@@ -139,7 +140,7 @@ func (s *Server) recoverMount(m *fuseMount, reason string) {
 		s.deps.Log.Warn("lost mount pod not gone; next publish recreates it", "id", m.id, "err", err)
 		return
 	}
-	nm, err := s.ensureMount(ctx, m.id, m.volumeID, *m.spec)
+	nm, err := s.createMount(ctx, m.id, m.volumeID, *m.spec)
 	if err != nil {
 		s.deps.Log.Warn("recreate mount pod; next publish retries", "id", m.id, "err", err)
 		return
@@ -149,9 +150,9 @@ func (s *Server) recoverMount(m *fuseMount, reason string) {
 	s.deps.Log.Info("mount pod recreated", "id", m.id, "deadTargets", len(targets))
 }
 
-// reportLost marks the targets of a lost Mount Pod dead and emits its Events and metric.
-// The caller holds the id lock, replaces m, then heals the returned workload pods.
-func (s *Server) reportLost(m *fuseMount, targets []string, reason string) []corev1.ObjectReference {
+// reportLost marks the targets of a lost Mount Pod dead and counts the loss. The caller
+// holds the id lock, emits the returned Events, replaces m, then heals the workload pods.
+func (s *Server) reportLost(m *fuseMount, targets []string, reason string) ([]corev1.ObjectReference, []corev1.Event) {
 	s.cancelLinger(m)
 	m.releasing.Store(true)
 	msg := fmt.Sprintf("Mount Pod %s for volume %s is lost: %s. The volume is unreachable in this pod "+
@@ -159,14 +160,7 @@ func (s *Server) reportLost(m *fuseMount, targets []string, reason string) []cor
 	s.deps.Log.Warn("mount pod lost", "id", m.id, "pod", m.name, "reason", reason, "targets", len(targets))
 	refs := s.markDead(targets, msg)
 	s.deps.Metrics.lost.Inc()
-	events := s.mountLostEvents(m, refs, msg)
-	// In the background: a slow API server must not delay the replacement.
-	s.bg.Add(1)
-	go func() {
-		defer s.bg.Done()
-		s.emit(events)
-	}()
-	return refs
+	return refs, s.mountLostEvents(m, refs, msg)
 }
 
 // waitPodGone polls until the named Mount Pod no longer exists: its name is reused.
