@@ -62,7 +62,9 @@ func (s *Server) syncUsers(ctx context.Context, m *fuseMount) {
 	s.mu.Unlock()
 	if err := s.deps.Kube.AnnotatePod(ctx, m.name, mountpod.AnnotationUsers, v); err != nil {
 		s.deps.Log.Warn("record mount users", "id", m.id, "err", err)
+		return
 	}
+	m.usersSaved = true
 }
 
 // restoreRefs takes the refs of targets from a Mount Pod's users annotation.

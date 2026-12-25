@@ -40,7 +40,11 @@ func (s *Server) NodePublishVolume(ctx context.Context, req *csi.NodePublishVolu
 	id := mountpod.ID(spec.Identity, s.cfg.NodeID)
 	unlock := s.locks.lock(id)
 	defer unlock()
+	return s.publishLocked(ctx, id, spec, readOnly, req)
+}
 
+// publishLocked binds the FUSE mount of id to the target. The caller holds the id lock.
+func (s *Server) publishLocked(ctx context.Context, id string, spec mountspec.Spec, readOnly bool, req *csi.NodePublishVolumeRequest) (*csi.NodePublishVolumeResponse, error) {
 	target := req.GetTargetPath()
 	mounted, err := s.prepareTarget(target)
 	if err != nil {
@@ -51,6 +55,13 @@ func (s *Server) NodePublishVolume(ctx context.Context, req *csi.NodePublishVolu
 		s.cancelLinger(m)
 		s.addUser(ctx, m, target, ref)
 		return &csi.NodePublishVolumeResponse{}, nil
+	}
+	if m := s.getMount(id); m != nil && m.isGone() {
+		// This publish got the id lock before recoverMount, which then finds m replaced.
+		targets := s.deps.Users.Targets(id)
+		s.reportLost(m, targets, "its handoff connection closed")
+		// Deferred: a target this publish remounts is no longer dead and needs no heal.
+		defer func() { s.startHeal(s.deadRefs(targets)) }()
 	}
 	m, err := s.ensureMount(ctx, id, req.GetVolumeId(), spec)
 	if err != nil {
@@ -125,9 +136,6 @@ func (s *Server) ensureMount(ctx context.Context, id, volumeID string, spec moun
 			s.cancelLinger(m)
 			return m, nil
 		}
-		// This publish got the id lock before recoverMount, which then finds m replaced.
-		refs := s.reportLost(m, s.deps.Users.Targets(id), "its handoff connection closed")
-		defer s.startHeal(refs)
 		s.abort(m)
 	}
 	unlockVol := sync.OnceFunc(s.locks.lock(volumeLockKey(volumeID)))

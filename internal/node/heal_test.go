@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/container-storage-interface/spec/lib/go/csi"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	corev1 "k8s.io/api/core/v1"
 	policyv1 "k8s.io/api/policy/v1"
@@ -114,13 +115,17 @@ func (h *harness) healing(t *testing.T, pod *corev1.Pod, errs ...error) *evictio
 // publishWeb0 publishes target for app/web-0 with UID u1.
 func (h *harness) publishWeb0(t *testing.T, target string) {
 	t.Helper()
+	if _, err := h.srv.NodePublishVolume(context.Background(), web0Req(target)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func web0Req(target string) *csi.NodePublishVolumeRequest {
 	req := publishReq(target, creds)
 	req.VolumeContext[keyPodName] = "web-0"
 	req.VolumeContext[keyPodNamespace] = "app"
 	req.VolumeContext[keyPodUID] = "u1"
-	if _, err := h.srv.NodePublishVolume(context.Background(), req); err != nil {
-		t.Fatal(err)
-	}
+	return req
 }
 
 func (h *harness) loseMountPod(t *testing.T) {

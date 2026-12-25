@@ -71,7 +71,7 @@ After the handshake the client sends `ready`, `drained` or `drain-timeout`. For 
 
 ## Workload healing
 
-Opt-in with `--heal-workloads` (chart `mountPod.healWorkloads.enabled`). For each workload pod of a lost mount, in the background and outside the `<id>` lock:
+Opt-in with `--heal-workloads` (chart `mountPod.healWorkloads.enabled`). For each workload pod of a lost mount, except one whose target a publish has bound again, in the background and outside the `<id>` lock:
 
 1. get the pod; skip it when gone, terminating, or its UID differs from the one recorded at publish (already replaced),
 2. no controller ownerReference (bare pod): Warning `HealBlocked`, not evicted,

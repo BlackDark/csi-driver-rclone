@@ -28,13 +28,13 @@ func (s *Server) addUser(ctx context.Context, m *fuseMount, target string, ref *
 	s.deps.Users.Add(m.id, target)
 	s.mu.Lock()
 	delete(s.dead, target)
-	changed := false
-	if ref != nil && !sameRef(s.refs[target], ref) {
+	// A replacement Mount Pod starts without the annotation, also for a known target.
+	stale := ref != nil && (!m.usersSaved || !sameRef(s.refs[target], ref))
+	if stale {
 		s.refs[target] = ref
-		changed = true
 	}
 	s.mu.Unlock()
-	if changed {
+	if stale {
 		s.syncUsers(ctx, m)
 	}
 }
@@ -48,10 +48,22 @@ func (s *Server) forgetTarget(target string) {
 
 func (s *Server) markDead(targets []string, reason string) []corev1.ObjectReference {
 	s.mu.Lock()
+	for _, t := range targets {
+		s.dead[t] = reason
+	}
+	s.mu.Unlock()
+	return s.deadRefs(targets)
+}
+
+// deadRefs returns the workload pods of those targets that are dead now.
+func (s *Server) deadRefs(targets []string) []corev1.ObjectReference {
+	s.mu.Lock()
 	defer s.mu.Unlock()
 	var refs []corev1.ObjectReference
 	for _, t := range targets {
-		s.dead[t] = reason
+		if _, dead := s.dead[t]; !dead {
+			continue
+		}
 		if r := s.refs[t]; r != nil {
 			refs = append(refs, *r)
 		}
@@ -147,7 +159,13 @@ func (s *Server) reportLost(m *fuseMount, targets []string, reason string) []cor
 	s.deps.Log.Warn("mount pod lost", "id", m.id, "pod", m.name, "reason", reason, "targets", len(targets))
 	refs := s.markDead(targets, msg)
 	s.deps.Metrics.lost.Inc()
-	s.emit(s.mountLostEvents(m, refs, msg))
+	events := s.mountLostEvents(m, refs, msg)
+	// In the background: a slow API server must not delay the replacement.
+	s.bg.Add(1)
+	go func() {
+		defer s.bg.Done()
+		s.emit(events)
+	}()
 	return refs
 }
 
