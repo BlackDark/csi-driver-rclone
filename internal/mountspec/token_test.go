@@ -102,18 +102,6 @@ func TestTokensInEncryptedConfig(t *testing.T) {
 	}
 }
 
-func TestSpecFileKeepsTokens(t *testing.T) {
-	s, _ := Resolve(oauthInput(oauthConfig, nil))
-	raw, err := s.Serialize()
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := Load(raw)
-	if err != nil || len(got.Tokens) != 2 || got.Tokens[1] != s.Tokens[1] {
-		t.Fatalf("got %+v %v", got.Tokens, err)
-	}
-}
-
 func TestIdentityChangesWhenTokenAppears(t *testing.T) {
 	empty := strings.Replace(oauthConfig, `token = {"refresh_token":"r1"}`, "token = ", 1)
 	a, _ := Resolve(oauthInput(empty, nil))

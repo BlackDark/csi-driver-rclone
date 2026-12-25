@@ -10,13 +10,8 @@ import (
 // pendingUploads reads the VFS cache upload counters from vfs.Stats(). No disk cache
 // (cache mode off) means writes were synchronous and nothing is pending.
 func pendingUploads(stats rc.Params) int {
-	cache, ok := stats["diskCache"].(rc.Params)
-	if !ok {
-		return 0
-	}
-	inProgress, _ := cache["uploadsInProgress"].(int)
-	queued, _ := cache["uploadsQueued"].(int)
-	return inProgress + queued
+	s := parseVFSStats(stats)
+	return s.uploading + s.queued
 }
 
 // drain polls stats until no uploads are pending; false means the timeout hit first.

@@ -27,24 +27,23 @@ func workloadPod(vc map[string]string) *corev1.ObjectReference {
 	return &corev1.ObjectReference{Kind: "Pod", APIVersion: "v1", Namespace: ns, Name: name, UID: types.UID(vc[keyPodUID])}
 }
 
-// drainTimeoutEvents targets the Mount Pod and the last workload pod that used it.
-func (s *Server) drainTimeoutEvents(m *fuseMount) []corev1.Event {
-	msg := fmt.Sprintf("Mount Pod %s did not drain its upload queue within %s; pending writes stay in the Cache",
-		m.name, s.cfg.Pod.DrainTimeout)
-	refs := []corev1.ObjectReference{{Kind: "Pod", APIVersion: "v1", Namespace: s.cfg.Pod.Namespace, Name: m.name, UID: m.podUID}}
-	if m.lastPod != nil {
-		refs = append(refs, *m.lastPod)
-	}
-	now := metav1.NewTime(s.deps.Clock.Now())
-	out := make([]corev1.Event, 0, len(refs))
-	for _, r := range refs {
-		out = append(out, warningEvent(r, ReasonDrainTimeout, msg, s.cfg.NodeID, now))
-	}
-	return out
+func (s *Server) mountPodRef(m *fuseMount) corev1.ObjectReference {
+	return corev1.ObjectReference{Kind: "Pod", APIVersion: "v1", Namespace: s.cfg.Pod.Namespace, Name: m.name, UID: m.podUID}
 }
 
-func warningEvent(ref corev1.ObjectReference, reason, msg, node string, now metav1.Time) corev1.Event {
-	return newEvent(ref, corev1.EventTypeWarning, reason, msg, node, now)
+// emitWarning emits one warning Event with the same reason and message on every ref.
+func (s *Server) emitWarning(refs []corev1.ObjectReference, reason, msg string) {
+	s.emit(s.warningEvents(refs, reason, msg))
+}
+
+// warningEvents builds one warning Event with the same reason and message per ref.
+func (s *Server) warningEvents(refs []corev1.ObjectReference, reason, msg string) []corev1.Event {
+	now := metav1.NewTime(s.deps.Clock.Now())
+	events := make([]corev1.Event, 0, len(refs))
+	for _, r := range refs {
+		events = append(events, newEvent(r, corev1.EventTypeWarning, reason, msg, s.cfg.NodeID, now))
+	}
+	return events
 }
 
 func newEvent(ref corev1.ObjectReference, typ, reason, msg, node string, now metav1.Time) corev1.Event {
@@ -61,7 +60,13 @@ func newEvent(ref corev1.ObjectReference, typ, reason, msg, node string, now met
 	}
 }
 
+// reportDrainTimeout targets the Mount Pod and the last workload pod that used it.
 func (s *Server) reportDrainTimeout(m *fuseMount) {
 	s.deps.Log.Warn("mount pod drain timed out", "id", m.id, "pod", m.name, "timeout", s.cfg.Pod.DrainTimeout)
-	s.emit(s.drainTimeoutEvents(m))
+	refs := []corev1.ObjectReference{s.mountPodRef(m)}
+	if m.lastPod != nil {
+		refs = append(refs, *m.lastPod)
+	}
+	s.emitWarning(refs, ReasonDrainTimeout, fmt.Sprintf(
+		"Mount Pod %s did not drain its upload queue within %s; pending writes stay in the Cache", m.name, s.cfg.Pod.DrainTimeout))
 }

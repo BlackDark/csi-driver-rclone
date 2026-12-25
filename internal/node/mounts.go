@@ -55,16 +55,7 @@ type fuseMount struct {
 	lingerGen  uint64
 }
 
-func (m *fuseMount) isGone() bool {
-	select {
-	case <-m.gone:
-		return true
-	case <-m.served:
-		return true
-	default:
-		return false
-	}
-}
+func (m *fuseMount) isGone() bool { return closed(m.gone) || closed(m.served) }
 
 // signalLost reports that the Mount Pod stopped without the plugin asking.
 func (m *fuseMount) signalLost() { m.lostOnce.Do(func() { close(m.lost) }) }

@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/mount-utils"
 
@@ -154,7 +153,6 @@ func (s *Server) adoptMount(ctx context.Context, n nodeMount, unlock func()) {
 // dead; they stay registered as such until kubelet unpublishes them.
 func (s *Server) cleanupMount(ctx context.Context, n nodeMount) {
 	kd := s.cfg.Pod.KubeletDir
-	name := mountpod.Name(n.id)
 	s.deps.Metrics.adoptions.WithLabelValues(AdoptCleaned).Inc()
 	if n.pod != nil {
 		s.deps.Metrics.lost.Inc()
@@ -167,27 +165,17 @@ func (s *Server) cleanupMount(ctx context.Context, n nodeMount) {
 		}
 	}
 	if n.pod != nil {
-		if err := s.deps.Kube.DeletePod(ctx, name); err != nil {
-			s.deps.Log.Warn("delete mount pod", "id", n.id, "err", err)
-		}
-		if err := s.deps.Kube.DeleteSecret(ctx, name); err != nil {
-			s.deps.Log.Warn("delete mount secret", "id", n.id, "err", err)
-		}
+		s.deleteMountPod(ctx, n.id)
 	}
 	_ = os.Remove(mountpod.FuseDir(kd, n.id))
 	_ = os.Remove(mountpod.MountDir(kd, n.id))
 	msg := fmt.Sprintf("Mount Pod %s was lost while the node plugin restarted; "+
-		"restart the pod to remount the volume", name)
+		"restart the pod to remount the volume", mountpod.Name(n.id))
 	if n.pod != nil {
 		s.restoreRefs(n.pod, n.targets)
 	}
-	now := metav1.NewTime(s.deps.Clock.Now())
 	refs := s.markDead(n.targets, msg)
-	var events []corev1.Event
-	for _, r := range refs {
-		events = append(events, warningEvent(r, ReasonMountLost, msg, s.cfg.NodeID, now))
-	}
-	s.emit(events)
+	s.emitWarning(refs, ReasonMountLost, msg)
 	s.startHeal(refs)
 }
 

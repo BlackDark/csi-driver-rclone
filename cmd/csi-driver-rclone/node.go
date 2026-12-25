@@ -35,7 +35,6 @@ type nodeFlags struct {
 	endpoint      string
 	detectOrphans bool
 	cfg           node.Config
-	uid, gid      int64
 	tolerations   string
 	resources     string
 	metricsAddr   string
@@ -53,8 +52,8 @@ func parseNodeFlags(args []string, stderr io.Writer) (nodeFlags, error) {
 	fs.StringVar(&p.KubeletDir, "kubelet-dir", "/var/lib/kubelet", "kubelet root dir")
 	fs.StringVar(&p.CacheRoot, "cache-root", "/var/lib/rclone-csi/cache", "host dir holding the hostPath Caches")
 	fs.StringVar(&p.Image, "mount-image", "", "Mount Pod image")
-	fs.Int64Var(&f.uid, "mount-uid", 65532, "Mount Pod uid")
-	fs.Int64Var(&f.gid, "mount-gid", 65532, "Mount Pod gid")
+	fs.Int64Var(&p.UID, "mount-uid", 65532, "Mount Pod uid")
+	fs.Int64Var(&p.GID, "mount-gid", 65532, "Mount Pod gid")
 	fs.StringVar(&p.PriorityClassName, "mount-priority-class", "system-node-critical", "Mount Pod priorityClassName")
 	fs.StringVar(&f.tolerations, "mount-tolerations", "", "Mount Pod tolerations as a JSON list")
 	fs.StringVar(&f.resources, "mount-resources", `{"requests":{"memory":"64Mi"}}`, "default Mount Pod resources as JSON ResourceRequirements")
@@ -81,20 +80,17 @@ func (f *nodeFlags) finish(fs *flag.FlagSet) error {
 		return fmt.Errorf("node: unexpected arguments %v", fs.Args())
 	case f.cfg.NodeID == "" || p.Namespace == "" || p.Image == "":
 		return fmt.Errorf("node: --node-id, --namespace and --mount-image are required")
-	case f.uid <= 0 || f.gid <= 0:
+	case p.UID <= 0 || p.GID <= 0:
 		return fmt.Errorf("node: --mount-uid and --mount-gid must be non-root")
 	case f.detectOrphans && f.cfg.CacheScan.Interval <= 0:
 		return fmt.Errorf("node: --cache-orphan-detection needs --cache-scan-interval")
 	case f.cfg.CacheScan.RemoveOrphansAfter > 0 && !f.detectOrphans:
 		return fmt.Errorf("node: --cache-orphan-remove-after needs --cache-orphan-detection")
 	}
-	p.UID, p.GID = f.uid, f.gid
 	if f.tolerations != "" {
-		var t []corev1.Toleration
-		if err := json.Unmarshal([]byte(f.tolerations), &t); err != nil {
+		if err := json.Unmarshal([]byte(f.tolerations), &p.Tolerations); err != nil {
 			return fmt.Errorf("node: --mount-tolerations: %w", err)
 		}
-		p.Tolerations = t
 	}
 	if err := json.Unmarshal([]byte(f.resources), &p.Resources); err != nil {
 		return fmt.Errorf("node: --mount-resources: %w", err)

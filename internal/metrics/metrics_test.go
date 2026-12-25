@@ -41,10 +41,6 @@ csi_rclone_requests_total{code="OK",method="/csi.v1.Node/NodePublishVolume"} 2
 	if n := testutil.CollectAndCount(g.duration); n != 1 {
 		t.Fatalf("histogram series = %d, want 1", n)
 	}
-	sum := testutil.ToFloat64(prometheus.Collector(g.requests.WithLabelValues("/csi.v1.Node/NodePublishVolume", "OK")))
-	if sum != 2 {
-		t.Fatalf("ok count = %v", sum)
-	}
 }
 
 func TestHandlerHealthz(t *testing.T) {

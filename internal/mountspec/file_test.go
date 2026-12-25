@@ -9,7 +9,7 @@ import (
 func TestSerializeLoadRoundTrip(t *testing.T) {
 	s, err := Resolve(Input{
 		VolumeID: "vol",
-		Secrets:  map[string]string{KeyConfigData: "[r]\ntype = local\n", KeyConfigPassword: "hunter2"},
+		Secrets:  map[string]string{KeyConfigData: "[r]\ntype = local\ntoken = t\n", KeyConfigPassword: "hunter2"},
 		VolumeContext: map[string]string{
 			KeyRemotePath: "data", "vfs-cache-mode": "writes", KeyAllowAllOptions: "true",
 			KeyCacheVolume: `{"emptyDir":{}}`, KeyCPULimit: "1",

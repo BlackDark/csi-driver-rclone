@@ -150,7 +150,7 @@ func (h *tokenHook) forget(section string) bool {
 }
 
 // waitIdle blocks until no refresh holds the lock, or ctx is done. Called on stop
-// after the VFS is shut down, so a refresh still running can report its token.
+// after the drain, so a refresh still running can report its token.
 func (h *tokenHook) waitIdle(ctx context.Context) bool {
 	h.mu.Lock()
 	if len(h.held) == 0 {

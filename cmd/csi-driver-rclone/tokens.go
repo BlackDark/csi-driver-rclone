@@ -32,7 +32,7 @@ func tokenManager(cs kubernetes.Interface, cfg node.Config, m *node.Metrics, log
 		Locker: oauthtoken.Locker{CS: cs, Namespace: ns, Clock: clock.RealClock{},
 			Duration: tokenLeaseDuration, MaxHold: tokenLeaseMaxHold, Poll: tokenLeasePoll},
 		Node: cfg.NodeID, LockWait: tokenLockWait, Log: log,
-		ObserveSave:     func(r oauthtoken.SaveResult) { m.TokenSaved(string(r)) },
+		ObserveSave:     m.TokenSaved,
 		ObserveLockWait: m.TokenLockWaited,
 	}
 }

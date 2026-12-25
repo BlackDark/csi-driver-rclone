@@ -173,9 +173,10 @@ func (s *server) handle(ctx context.Context, id uint64, c *net.UnixConn) {
 			return
 		}
 		m, arg, err := parseLine(line)
+		kind, isStatus := statusKind[m]
 		switch {
-		case err == nil && statusMessages[m]:
-			s.emit(ctx, Event{Kind: statusKind[m], Conn: id})
+		case err == nil && isStatus:
+			s.emit(ctx, Event{Kind: kind, Conn: id})
 			continue
 		case err == nil && clientTokenMessages[m]:
 			if err = tc.handle(ctx, m, arg); err == nil {

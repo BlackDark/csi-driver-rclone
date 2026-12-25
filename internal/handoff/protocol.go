@@ -79,8 +79,6 @@ const maxLine = 256
 // maxTokenLine bounds lines after the handshake; OAuth tokens can be a few KiB.
 const maxTokenLine = 64 << 10
 
-var statusMessages = map[Message]bool{MsgReady: true, MsgDrained: true, MsgDrainTimeout: true}
-
 func encode(m Message, arg string) []byte {
 	if arg != "" {
 		return []byte(string(m) + " " + arg + "\n")

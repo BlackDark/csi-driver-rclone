@@ -7,7 +7,6 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 
 	"github.com/BlackDark/csi-driver-rclone/internal/mountpod"
@@ -63,7 +62,7 @@ func busyError(volumeID, other string) error {
 		volumeID, mountpod.Name(other))
 }
 
-func (s *Server) unrestrictedEvent(ref corev1.ObjectReference, volumeID string) corev1.Event {
+func (s *Server) warnUnrestricted(ref corev1.ObjectReference, volumeID string) {
 	msg := fmt.Sprintf("volume %s uses Unrestricted Options (allowAllOptions): its Mount Options bypass the allowlist", volumeID)
-	return warningEvent(ref, ReasonUnrestrictedOptions, msg, s.cfg.NodeID, metav1.NewTime(s.deps.Clock.Now()))
+	s.emitWarning([]corev1.ObjectReference{ref}, ReasonUnrestrictedOptions, msg)
 }
