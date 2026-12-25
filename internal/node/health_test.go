@@ -3,12 +3,14 @@ package node
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
 
 	"github.com/container-storage-interface/spec/lib/go/csi"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	corev1 "k8s.io/api/core/v1"
@@ -179,5 +181,39 @@ func TestVolumeHealthWithoutPublishPathIsHealthy(t *testing.T) {
 	}
 	if _, err := h.srv.NodeGetVolumeHealth(context.Background(), &csi.NodeGetVolumeHealthRequest{}); status.Code(err) != codes.InvalidArgument {
 		t.Errorf("no volume id: err = %v, want InvalidArgument", err)
+	}
+}
+
+// A publish can take the id lock before the recovery does.
+func TestPublishReplacingLostMountReportsIt(t *testing.T) {
+	h := newHarness(t)
+	ev := h.healing(t, ownedPod("u1"))
+	a := filepath.Join(h.dir, "a")
+	h.publishWeb0(t, a)
+	m := h.srv.getMount(h.srv.firstID())
+
+	unlock := h.srv.locks.lock(m.id)
+	h.ho.send(handoff.Event{Kind: handoff.EventClosed, Conn: 1})
+	eventually(t, "lost Mount Pod", m.isGone)
+	if _, err := h.srv.ensureMount(context.Background(), m.id, m.volumeID, *m.spec); err != nil {
+		t.Fatal(err)
+	}
+	unlock()
+	h.srv.Wait()
+
+	if hs := h.health(t, a); len(hs) != 1 || hs[0].Status != csi.VolumeHealthErrorType_INACCESSIBLE {
+		t.Errorf("health: %v", hs)
+	}
+	if app := h.events(t, "app"); !slices.Contains(app, ReasonMountLost+"/web-0") {
+		t.Errorf("workload events: %v", app)
+	}
+	if v := testutil.ToFloat64(h.srv.deps.Metrics.lost); v != 1 {
+		t.Errorf("lost = %v", v)
+	}
+	if ev.count() != 1 {
+		t.Errorf("evictions = %d", ev.count())
+	}
+	if h.ho.serveCount() != 2 {
+		t.Errorf("serves = %d", h.ho.serveCount())
 	}
 }

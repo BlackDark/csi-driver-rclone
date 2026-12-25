@@ -61,6 +61,8 @@ After the handshake the client sends `ready`, `drained` or `drain-timeout`. For 
 
   5. with `--heal-workloads`, evicts each target's workload pod ([workload healing](#workload-healing)), after step 4 or once it gave up.
 
+  A publish for the same `<id>` that runs before this recovery does steps 1 and 2, replaces the Mount Pod itself, and starts step 5.
+
   The old binds point at the dead connection and return `ENOTCONN` until their pod restarts. A FUSE connection cannot be resumed by a new rclone (ADR 0003).
 - Health: `NodeGetVolumeHealth` reports a dead target, or one whose `statfs` returns `ENOTCONN`, as `INACCESSIBLE` with reason `MountPodLost`. Kubelet writes that to `pod.status.volumeHealth` (`volumeStatuses` from Kubernetes 1.38) (feature gate `CSIVolumeHealth`). `NodeGetVolumeStats` returns statfs usage, or `Unavailable` for `ENOTCONN`. CSI 1.13 replaced `VOLUME_CONDITION` with `GET_VOLUME_HEALTH`.
 - Publish is idempotent: a target that already is a healthy mount of a live `<id>` returns OK. A target that is a dead mount is unmounted and bound again. A Mount Pod that is not `ready` within `--publish-timeout` fails the publish with `DeadlineExceeded`, and the Pod, Secret, `fuse/` and handoff server are removed.

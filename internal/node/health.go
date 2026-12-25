@@ -109,17 +109,10 @@ func (s *Server) recoverMount(m *fuseMount, reason string) {
 	if s.getMount(m.id) != m || m.releasing.Load() {
 		return
 	}
-	s.cancelLinger(m)
-	m.releasing.Store(true)
 	targets := s.deps.Users.Targets(m.id)
-	msg := fmt.Sprintf("Mount Pod %s for volume %s is lost: %s. The volume is unreachable in this pod "+
-		"(transport endpoint is not connected); restart the pod to remount it", m.name, m.volumeID, reason)
-	s.deps.Log.Warn("mount pod lost", "id", m.id, "pod", m.name, "reason", reason, "targets", len(targets))
-	refs := s.markDead(targets, msg)
+	refs := s.reportLost(m, targets, reason)
 	// Deferred: heal after the replacement Mount Pod is ready, or once recreating gave up.
 	defer s.startHeal(refs)
-	s.deps.Metrics.lost.Inc()
-	s.emit(s.mountLostEvents(m, refs, msg))
 
 	ctx, cancel := context.WithTimeout(context.Background(), s.teardownTimeout()+s.cfg.PublishTimeout+kubeCallTimeout)
 	defer cancel()
@@ -142,6 +135,20 @@ func (s *Server) recoverMount(m *fuseMount, reason string) {
 	nm.lastPod = m.lastPod
 	s.syncUsers(ctx, nm)
 	s.deps.Log.Info("mount pod recreated", "id", m.id, "deadTargets", len(targets))
+}
+
+// reportLost marks the targets of a lost Mount Pod dead and emits its Events and metric.
+// The caller holds the id lock, replaces m, then heals the returned workload pods.
+func (s *Server) reportLost(m *fuseMount, targets []string, reason string) []corev1.ObjectReference {
+	s.cancelLinger(m)
+	m.releasing.Store(true)
+	msg := fmt.Sprintf("Mount Pod %s for volume %s is lost: %s. The volume is unreachable in this pod "+
+		"(transport endpoint is not connected); restart the pod to remount it", m.name, m.volumeID, reason)
+	s.deps.Log.Warn("mount pod lost", "id", m.id, "pod", m.name, "reason", reason, "targets", len(targets))
+	refs := s.markDead(targets, msg)
+	s.deps.Metrics.lost.Inc()
+	s.emit(s.mountLostEvents(m, refs, msg))
+	return refs
 }
 
 // waitPodGone polls until the named Mount Pod no longer exists: its name is reused.

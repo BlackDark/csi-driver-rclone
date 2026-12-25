@@ -125,7 +125,9 @@ func (s *Server) ensureMount(ctx context.Context, id, volumeID string, spec moun
 			s.cancelLinger(m)
 			return m, nil
 		}
-		// Mount Pod died and recovery has not replaced it yet.
+		// This publish got the id lock before recoverMount, which then finds m replaced.
+		refs := s.reportLost(m, s.deps.Users.Targets(id), "its handoff connection closed")
+		defer s.startHeal(refs)
 		s.abort(m)
 	}
 	unlockVol := sync.OnceFunc(s.locks.lock(volumeLockKey(volumeID)))
