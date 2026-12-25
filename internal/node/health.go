@@ -12,7 +12,6 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/BlackDark/csi-driver-rclone/internal/mountpod"
 )
@@ -119,7 +118,7 @@ func (s *Server) recoverMount(m *fuseMount, reason string) {
 	// Deferred: heal after the replacement Mount Pod is ready, or once recreating gave up.
 	defer s.startHeal(refs)
 	s.deps.Metrics.lost.Inc()
-	s.emit(s.mountLostEvents(m, refs, msg))
+	s.emitWarning(append([]corev1.ObjectReference{s.mountPodRef(m)}, refs...), ReasonMountLost, msg)
 
 	ctx, cancel := context.WithTimeout(context.Background(), s.teardownTimeout()+s.cfg.PublishTimeout+kubeCallTimeout)
 	defer cancel()
@@ -157,16 +156,6 @@ func (s *Server) waitPodGone(ctx context.Context, name string) error {
 		case <-s.deps.Clock.After(time.Second):
 		}
 	}
-}
-
-func (s *Server) mountLostEvents(m *fuseMount, refs []corev1.ObjectReference, msg string) []corev1.Event {
-	all := append([]corev1.ObjectReference{{Kind: "Pod", APIVersion: "v1", Namespace: s.cfg.Pod.Namespace, Name: m.name, UID: m.podUID}}, refs...)
-	now := metav1.NewTime(s.deps.Clock.Now())
-	out := make([]corev1.Event, 0, len(all))
-	for _, r := range all {
-		out = append(out, warningEvent(r, ReasonMountLost, msg, s.cfg.NodeID, now))
-	}
-	return out
 }
 
 func (s *Server) emit(events []corev1.Event) {

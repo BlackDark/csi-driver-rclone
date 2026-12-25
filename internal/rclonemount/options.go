@@ -4,7 +4,8 @@ package rclonemount
 
 import (
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/rclone/rclone/cmd/mountlib"
@@ -29,7 +30,7 @@ var forcedMount = map[string]string{"allow_non_empty": "true", "allow_other": "t
 // on top of rclone's defaults. Unknown keys and bad values are errors.
 func BuildOptions(spec map[string]string) (Options, error) {
 	mount, vfs, global := configmap.Simple{}, configmap.Simple{}, configmap.Simple{}
-	for _, k := range sortedKeys(spec) {
+	for _, k := range slices.Sorted(maps.Keys(spec)) {
 		name := strings.ReplaceAll(k, "-", "_")
 		switch {
 		case mountlib.OptionsInfo.Get(name) != nil:
@@ -59,13 +60,4 @@ func BuildOptions(spec map[string]string) (Options, error) {
 	}
 	out.Global = global
 	return out, nil
-}
-
-func sortedKeys(m map[string]string) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }

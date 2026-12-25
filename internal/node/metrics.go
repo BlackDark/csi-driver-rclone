@@ -7,6 +7,7 @@ import (
 
 	"github.com/BlackDark/csi-driver-rclone/internal/cachescan"
 	"github.com/BlackDark/csi-driver-rclone/internal/metrics"
+	"github.com/BlackDark/csi-driver-rclone/internal/oauthtoken"
 )
 
 // Mount Pod states in csi_rclone_mount_pods.
@@ -59,7 +60,7 @@ type Metrics struct {
 }
 
 // Token write-back results in csi_rclone_token_writebacks_total.
-var tokenResults = []string{"written", "unchanged", "stale", "error"}
+var tokenResults = []oauthtoken.SaveResult{oauthtoken.Written, oauthtoken.Unchanged, oauthtoken.Stale, oauthtoken.Failed}
 
 // NewMetrics registers the counters on reg; a nil reg leaves them unregistered.
 func NewMetrics(reg prometheus.Registerer) *Metrics {
@@ -114,7 +115,7 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 		m.cacheRemovals.WithLabelValues(r)
 	}
 	for _, r := range tokenResults {
-		m.tokenSave.WithLabelValues(r)
+		m.tokenSave.WithLabelValues(string(r))
 	}
 	for _, r := range healResults {
 		m.heals.WithLabelValues(r)
@@ -133,7 +134,9 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 }
 
 // TokenSaved counts one token write-back result.
-func (m *Metrics) TokenSaved(result string) { m.tokenSave.WithLabelValues(result).Inc() }
+func (m *Metrics) TokenSaved(result oauthtoken.SaveResult) {
+	m.tokenSave.WithLabelValues(string(result)).Inc()
+}
 
 // TokenLockWaited observes one refresh Lease wait.
 func (m *Metrics) TokenLockWaited(d time.Duration) { m.tokenWait.Observe(d.Seconds()) }

@@ -47,21 +47,15 @@ func run(args []string, stderr io.Writer) int {
 var errUnknownMode = errors.New("unknown mode")
 
 func dispatch(mode string, args []string, stderr io.Writer) error {
-	known := false
-	for _, m := range modes {
-		known = known || m == mode
-	}
-	if !known {
-		return fmt.Errorf("%w %q", errUnknownMode, mode)
-	}
 	switch mode {
 	case "mount":
 		return runMount(args, stderr)
 	case "node":
 		return runNode(args, stderr)
-	default:
+	case "controller":
 		return runController(args, stderr)
 	}
+	return fmt.Errorf("%w %q", errUnknownMode, mode)
 }
 
 func usage(w io.Writer) {

@@ -10,7 +10,6 @@ import (
 	"github.com/container-storage-interface/spec/lib/go/csi"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	corev1 "k8s.io/api/core/v1"
 	"k8s.io/mount-utils"
 
 	"github.com/BlackDark/csi-driver-rclone/internal/mountpod"
@@ -65,7 +64,7 @@ func (s *Server) NodePublishVolume(ctx context.Context, req *csi.NodePublishVolu
 	}
 	s.addUser(ctx, m, target, ref)
 	if spec.Unrestricted && ref != nil {
-		s.emit([]corev1.Event{s.unrestrictedEvent(*ref, req.GetVolumeId())})
+		s.warnUnrestricted(*ref, req.GetVolumeId())
 	}
 	return &csi.NodePublishVolumeResponse{}, nil
 }
@@ -188,11 +187,17 @@ func (s *Server) abort(m *fuseMount) {
 	m.releasing.Store(true)
 	ctx, cancel := context.WithTimeout(context.Background(), kubeCallTimeout)
 	defer cancel()
-	if err := s.deps.Kube.DeletePod(ctx, m.name); err != nil {
-		s.deps.Log.Warn("delete mount pod", "id", m.id, "err", err)
-	}
-	if err := s.deps.Kube.DeleteSecret(ctx, m.name); err != nil {
-		s.deps.Log.Warn("delete mount secret", "id", m.id, "err", err)
-	}
+	s.deleteMountPod(ctx, m.id)
 	s.stopMount(m)
+}
+
+// deleteMountPod deletes the Mount Pod of id and its Secret; failures are only logged.
+func (s *Server) deleteMountPod(ctx context.Context, id string) {
+	name := mountpod.Name(id)
+	if err := s.deps.Kube.DeletePod(ctx, name); err != nil {
+		s.deps.Log.Warn("delete mount pod", "id", id, "err", err)
+	}
+	if err := s.deps.Kube.DeleteSecret(ctx, name); err != nil {
+		s.deps.Log.Warn("delete mount secret", "id", id, "err", err)
+	}
 }

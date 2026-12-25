@@ -101,31 +101,27 @@ func buildSecret(meta metav1.ObjectMeta, spec mountspec.Spec) (corev1.Secret, er
 
 func buildResources(defaults corev1.ResourceRequirements, r mountspec.Resources) (corev1.ResourceRequirements, error) {
 	out := *defaults.DeepCopy()
-	set := func(list *corev1.ResourceList, name corev1.ResourceName, key, v string) error {
-		if v == "" {
-			return nil
-		}
-		q, err := resource.ParseQuantity(v)
-		if err != nil {
-			return &mountspec.Error{Key: key, Reason: mountspec.ReasonInvalidValue, Detail: "want a Kubernetes quantity"}
-		}
-		if *list == nil {
-			*list = corev1.ResourceList{}
-		}
-		(*list)[name] = q
-		return nil
-	}
-	for _, f := range []func() error{
-		func() error { return set(&out.Requests, corev1.ResourceCPU, mountspec.KeyCPURequest, r.CPURequest) },
-		func() error { return set(&out.Limits, corev1.ResourceCPU, mountspec.KeyCPULimit, r.CPULimit) },
-		func() error {
-			return set(&out.Requests, corev1.ResourceMemory, mountspec.KeyMemoryRequest, r.MemoryRequest)
-		},
-		func() error { return set(&out.Limits, corev1.ResourceMemory, mountspec.KeyMemoryLimit, r.MemoryLimit) },
+	for _, o := range []struct {
+		list       *corev1.ResourceList
+		name       corev1.ResourceName
+		key, value string
+	}{
+		{&out.Requests, corev1.ResourceCPU, mountspec.KeyCPURequest, r.CPURequest},
+		{&out.Limits, corev1.ResourceCPU, mountspec.KeyCPULimit, r.CPULimit},
+		{&out.Requests, corev1.ResourceMemory, mountspec.KeyMemoryRequest, r.MemoryRequest},
+		{&out.Limits, corev1.ResourceMemory, mountspec.KeyMemoryLimit, r.MemoryLimit},
 	} {
-		if err := f(); err != nil {
-			return out, err
+		if o.value == "" {
+			continue
 		}
+		q, err := resource.ParseQuantity(o.value)
+		if err != nil {
+			return out, &mountspec.Error{Key: o.key, Reason: mountspec.ReasonInvalidValue, Detail: "want a Kubernetes quantity"}
+		}
+		if *o.list == nil {
+			*o.list = corev1.ResourceList{}
+		}
+		(*o.list)[o.name] = q
 	}
 	return out, nil
 }

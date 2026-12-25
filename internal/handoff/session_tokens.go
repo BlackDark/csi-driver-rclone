@@ -3,6 +3,7 @@ package handoff
 import (
 	"context"
 	"errors"
+	"maps"
 	"sync"
 	"time"
 )
@@ -90,11 +91,7 @@ func (t *tokenState) unsavedToken(section string) (string, bool) {
 func (t *tokenState) snapshot() map[string]string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	out := make(map[string]string, len(t.unsaved))
-	for s, tok := range t.unsaved {
-		out[s] = tok
-	}
-	return out
+	return maps.Clone(t.unsaved)
 }
 
 // WatchTokens sets the listener for pushed tokens; call before Run. Every connection

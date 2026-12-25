@@ -2,6 +2,7 @@ package controller
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -48,9 +49,7 @@ func expandPath(tmpl string, params map[string]string) (string, error) {
 		if v == "" {
 			return "", fmt.Errorf("remotePath variable ${%s} has no value: run external-provisioner with --extra-create-metadata", name)
 		}
-		for _, p := range perVolumeVars {
-			perVolume = perVolume || p == name
-		}
+		perVolume = perVolume || slices.Contains(perVolumeVars, name)
 		b.WriteString(v)
 		rest = rest[i+end+1:]
 	}
