@@ -33,12 +33,17 @@ func (s *Server) mountPodRef(m *fuseMount) corev1.ObjectReference {
 
 // emitWarning emits one warning Event with the same reason and message on every ref.
 func (s *Server) emitWarning(refs []corev1.ObjectReference, reason, msg string) {
+	s.emit(s.warningEvents(refs, reason, msg))
+}
+
+// warningEvents builds one warning Event with the same reason and message per ref.
+func (s *Server) warningEvents(refs []corev1.ObjectReference, reason, msg string) []corev1.Event {
 	now := metav1.NewTime(s.deps.Clock.Now())
 	events := make([]corev1.Event, 0, len(refs))
 	for _, r := range refs {
 		events = append(events, newEvent(r, corev1.EventTypeWarning, reason, msg, s.cfg.NodeID, now))
 	}
-	s.emit(events)
+	return events
 }
 
 func newEvent(ref corev1.ObjectReference, typ, reason, msg, node string, now metav1.Time) corev1.Event {

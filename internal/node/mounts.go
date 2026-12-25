@@ -47,10 +47,12 @@ type fuseMount struct {
 	volumeID string
 
 	// Guarded by the <id> lock.
-	podUID    types.UID
-	lastPod   *corev1.ObjectReference // last workload pod published, target of drain Events
-	linger    clock.Timer
-	lingerGen uint64
+	podUID  types.UID
+	lastPod *corev1.ObjectReference // last workload pod published, target of drain Events
+	// usersSaved: the Mount Pod carries the users annotation.
+	usersSaved bool
+	linger     clock.Timer
+	lingerGen  uint64
 }
 
 func (m *fuseMount) isGone() bool { return closed(m.gone) || closed(m.served) }

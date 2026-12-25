@@ -67,15 +67,36 @@ csi_rclone_mount_pod_info{id="`+id+`",image="img",volume_id="vol-1"} 1
 	}
 }
 
-func TestCollectMountsUnhealthyAndStarting(t *testing.T) {
-	ch := make(chan prometheus.Metric, 16)
-	collectMounts([]mountSample{{id: "x", volumeID: "v", image: "i", state: StateStarting}}, ch)
-	close(ch)
-	n := 0
-	for range ch {
-		n++
+func TestMetricsCountLostMount(t *testing.T) {
+	h := newHarness(t)
+	h.publish(t, filepath.Join(h.dir, "a"))
+	h.ho.send(handoff.Event{Kind: handoff.EventClosed, Conn: 1})
+	eventually(t, "recreated Mount Pod", func() bool { return h.ho.serveCount() == 2 })
+	h.srv.Wait()
+	if v := testutil.ToFloat64(h.srv.deps.Metrics.lost); v != 1 {
+		t.Fatalf("lost = %v", v)
 	}
-	if n != 2+len(mountStates) {
-		t.Fatalf("series = %d", n)
+}
+
+type sampleCollector []mountSample
+
+func (sampleCollector) Describe(ch chan<- *prometheus.Desc)   { mountCollector{}.Describe(ch) }
+func (c sampleCollector) Collect(ch chan<- prometheus.Metric) { collectMounts(c, ch) }
+
+func TestCollectMountsUnhealthyAndStarting(t *testing.T) {
+	c := sampleCollector{{id: "x", volumeID: "v", image: "i", state: StateStarting}}
+	want := `
+# HELP csi_rclone_mount_healthy 1 when the Mount Pod serves its mount, 0 while starting or after it was lost.
+# TYPE csi_rclone_mount_healthy gauge
+csi_rclone_mount_healthy{id="x",volume_id="v"} 0
+# HELP csi_rclone_mount_pods Mount Pods on this node by state.
+# TYPE csi_rclone_mount_pods gauge
+csi_rclone_mount_pods{state="lingering"} 0
+csi_rclone_mount_pods{state="ready"} 0
+csi_rclone_mount_pods{state="starting"} 1
+csi_rclone_mount_pods{state="stopping"} 0
+`
+	if err := testutil.CollectAndCompare(c, strings.NewReader(want), "csi_rclone_mount_healthy", "csi_rclone_mount_pods"); err != nil {
+		t.Fatal(err)
 	}
 }

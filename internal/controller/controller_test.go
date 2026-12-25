@@ -89,6 +89,7 @@ func TestExpandPath(t *testing.T) {
 }
 
 func TestCreateVolumeRejects(t *testing.T) {
+	const secret = "s3cret-value"
 	block := &csi.VolumeCapability{
 		AccessType: &csi.VolumeCapability_Block{Block: &csi.VolumeCapability_BlockVolume{}},
 		AccessMode: &csi.VolumeCapability_AccessMode{Mode: csi.VolumeCapability_AccessMode_SINGLE_NODE_WRITER},
@@ -99,7 +100,7 @@ func TestCreateVolumeRejects(t *testing.T) {
 		"no name":       func(r *csi.CreateVolumeRequest) { r.Name = "" },
 		"no caps":       func(r *csi.CreateVolumeRequest) { r.VolumeCapabilities = nil },
 		"block":         func(r *csi.CreateVolumeRequest) { r.VolumeCapabilities = []*csi.VolumeCapability{block} },
-		"credential":    func(r *csi.CreateVolumeRequest) { r.Parameters = params(map[string]string{"configData": "x"}) },
+		"credential":    func(r *csi.CreateVolumeRequest) { r.Parameters = params(map[string]string{"configData": secret}) },
 		"unknown flag":  func(r *csi.CreateVolumeRequest) { r.Parameters = params(map[string]string{"rc-addr": ":1"}) },
 		"no remotePath": func(r *csi.CreateVolumeRequest) { r.Parameters = noPath },
 		"traversal": func(r *csi.CreateVolumeRequest) {
@@ -116,7 +117,7 @@ func TestCreateVolumeRejects(t *testing.T) {
 		if status.Code(err) != codes.InvalidArgument {
 			t.Errorf("%s: got %v", name, err)
 		}
-		if err != nil && strings.Contains(err.Error(), "configData\" = x") {
+		if err != nil && strings.Contains(err.Error(), secret) {
 			t.Errorf("%s leaks value", name)
 		}
 	}
