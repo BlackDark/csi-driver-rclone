@@ -211,7 +211,7 @@ func TestAFailedUsersAnnotationIsWrittenAgain(t *testing.T) {
 	})
 	h.publishAs(t, b, "web-1")
 	fail = false
-	h.publishAs(t, b, "web-1")
+	h.publish(t, filepath.Join(h.dir, "c")) // without a workload pod
 	if got := decodeUsers(h.usersAnnotation(t, h.srv.idOf(t, a))); got[b] == nil || got[b].Name != "web-1" {
 		t.Fatalf("users: %v", got)
 	}

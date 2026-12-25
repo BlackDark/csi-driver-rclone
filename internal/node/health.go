@@ -29,8 +29,8 @@ func (s *Server) addUser(ctx context.Context, m *fuseMount, target string, ref *
 	s.mu.Lock()
 	delete(s.dead, target)
 	// A replacement Mount Pod starts without the annotation, also for a known target.
-	stale := ref != nil && (!m.usersSaved || !sameRef(s.refs[target], ref))
-	if stale {
+	stale := !m.usersSaved || (ref != nil && !sameRef(s.refs[target], ref))
+	if ref != nil {
 		s.refs[target] = ref
 	}
 	s.mu.Unlock()
