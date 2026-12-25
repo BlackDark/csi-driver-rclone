@@ -3,12 +3,14 @@ package node
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
 
 	"github.com/container-storage-interface/spec/lib/go/csi"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	corev1 "k8s.io/api/core/v1"
@@ -179,5 +181,66 @@ func TestVolumeHealthWithoutPublishPathIsHealthy(t *testing.T) {
 	}
 	if _, err := h.srv.NodeGetVolumeHealth(context.Background(), &csi.NodeGetVolumeHealthRequest{}); status.Code(err) != codes.InvalidArgument {
 		t.Errorf("no volume id: err = %v, want InvalidArgument", err)
+	}
+}
+
+// publishReplacingLost publishes req after the Mount Pod is lost and before the recovery
+// gets the id lock.
+func (h *harness) publishReplacingLost(t *testing.T, req *csi.NodePublishVolumeRequest) {
+	t.Helper()
+	m := h.srv.getMount(h.srv.firstID())
+	h.mounter.MountCheckErrors = map[string]error{}
+	for _, target := range h.srv.deps.Users.Targets(m.id) {
+		h.mounter.MountCheckErrors[target] = syscall.ENOTCONN
+	}
+	unlock := h.srv.locks.lock(m.id)
+	h.ho.send(handoff.Event{Kind: handoff.EventClosed, Conn: 1})
+	eventually(t, "lost Mount Pod", m.isGone)
+	_, err := h.srv.publishLocked(context.Background(), m.id, *m.spec, false, req)
+	unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.srv.Wait()
+	if h.ho.serveCount() != 2 {
+		t.Errorf("serves = %d", h.ho.serveCount())
+	}
+	if v := testutil.ToFloat64(h.srv.deps.Metrics.lost); v != 1 {
+		t.Errorf("lost = %v", v)
+	}
+	if app := h.events(t, "app"); !slices.Contains(app, ReasonMountLost+"/web-0") {
+		t.Errorf("workload events: %v", app)
+	}
+}
+
+func TestPublishReplacingLostMountHealsTheOtherWorkload(t *testing.T) {
+	h := newHarness(t)
+	ev := h.healing(t, ownedPod("u1"))
+	a := filepath.Join(h.dir, "a")
+	h.publishWeb0(t, a)
+
+	h.publishReplacingLost(t, publishReq(filepath.Join(h.dir, "b"), creds))
+
+	if hs := h.health(t, a); len(hs) != 1 || hs[0].Status != csi.VolumeHealthErrorType_INACCESSIBLE {
+		t.Errorf("health: %v", hs)
+	}
+	if ev.count() != 1 {
+		t.Errorf("evictions = %d", ev.count())
+	}
+}
+
+func TestPublishRemountingItsLostTargetKeepsTheWorkload(t *testing.T) {
+	h := newHarness(t)
+	ev := h.healing(t, ownedPod("u1"))
+	a := filepath.Join(h.dir, "a")
+	h.publishWeb0(t, a)
+
+	h.publishReplacingLost(t, web0Req(a))
+
+	if ev.count() != 0 {
+		t.Errorf("evictions = %d, want none for a remounted target", ev.count())
+	}
+	if got := h.usersAnnotation(t, h.srv.firstID()); !strings.Contains(got, "web-0") {
+		t.Errorf("users annotation of the replacement = %q", got)
 	}
 }
