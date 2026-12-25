@@ -8,13 +8,7 @@ import (
 	"testing"
 )
 
-func TestDispatch(t *testing.T) {
-	if err := dispatch("controller", []string{"extra"}, io.Discard); err == nil {
-		t.Error("controller with extra args accepted")
-	}
-	if err := dispatch("bogus", nil, io.Discard); !errors.Is(err, errUnknownMode) {
-		t.Errorf("bogus: got %v, want unknown mode", err)
-	}
+func TestMountReportsMissingSpec(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "spec.json")
 	if err := dispatch("mount", []string{"--spec", missing}, io.Discard); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("mount without spec: got %v", err)

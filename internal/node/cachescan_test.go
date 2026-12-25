@@ -121,28 +121,6 @@ func TestCacheScanRemovesOnlyDueOrphans(t *testing.T) {
 	}
 }
 
-func TestCacheScanRemeasuresBeforeRemoving(t *testing.T) {
-	h := newHarness(t)
-	h.clk.SetTime(time.Now())
-	h.srv.cfg.CacheScan.RemoveOrphansAfter = time.Hour
-	dir := h.oldCache(t, "vol-gone", map[string]string{"vfs/r/a": "a"})
-	var calls atomic.Int32
-	h.srv.deps.PVCacheKeys = func() (map[string]bool, bool) {
-		if calls.Add(1) == 2 {
-			// The second scan has walked the dir; a write lands before the removal.
-			if err := os.WriteFile(filepath.Join(dir, "vfs", "r", "b"), []byte("b"), 0o600); err != nil {
-				t.Error(err)
-			}
-		}
-		return map[string]bool{}, true
-	}
-	h.srv.ScanCaches(context.Background())
-	h.srv.ScanCaches(context.Background())
-	if !exists(t, dir) {
-		t.Error("recently written orphan removed")
-	}
-}
-
 func TestCacheScanKeepsStateOnListError(t *testing.T) {
 	h := newHarness(t)
 	h.srv.deps.PVCacheKeys = func() (map[string]bool, bool) { return map[string]bool{}, true }

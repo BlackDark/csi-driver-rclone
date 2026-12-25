@@ -67,17 +67,6 @@ csi_rclone_mount_pod_info{id="`+id+`",image="img",volume_id="vol-1"} 1
 	}
 }
 
-func TestMetricsCountLostMount(t *testing.T) {
-	h := newHarness(t)
-	h.publish(t, filepath.Join(h.dir, "a"))
-	h.ho.send(handoff.Event{Kind: handoff.EventClosed, Conn: 1})
-	eventually(t, "recreated Mount Pod", func() bool { return h.ho.serveCount() == 2 })
-	h.srv.Wait()
-	if v := testutil.ToFloat64(h.srv.deps.Metrics.lost); v != 1 {
-		t.Fatalf("lost = %v", v)
-	}
-}
-
 func TestCollectMountsUnhealthyAndStarting(t *testing.T) {
 	ch := make(chan prometheus.Metric, 16)
 	collectMounts([]mountSample{{id: "x", volumeID: "v", image: "i", state: StateStarting}}, ch)

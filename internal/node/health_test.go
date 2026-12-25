@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/container-storage-interface/spec/lib/go/csi"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	corev1 "k8s.io/api/core/v1"
@@ -88,6 +89,9 @@ func TestMountPodLostReportsAndRecreates(t *testing.T) {
 	}
 	if h.pods(t) != 1 || h.secrets(t) != 1 || h.fuse.count() != 1 || h.srv.deps.Users.Count(h.srv.firstID()) != 1 {
 		t.Fatalf("after recreate: pods=%d secrets=%d fuse=%d", h.pods(t), h.secrets(t), h.fuse.count())
+	}
+	if v := testutil.ToFloat64(h.srv.deps.Metrics.lost); v != 1 {
+		t.Errorf("lost = %v", v)
 	}
 
 	// kubelet republishes after the pod restarts: the new target is healthy.

@@ -154,26 +154,12 @@ func TestHandshakeRejects(t *testing.T) {
 	if err := dial(t, path2).Adopt(); !errors.As(err, &rej) || rej.Reason != ReasonNoMount {
 		t.Fatalf("adopt in fresh mode: %v", err)
 	}
-}
-
-func TestDecide(t *testing.T) {
-	cases := []struct {
-		mode   ServerMode
-		msg    Message
-		kind   EventKind
-		reason string
-	}{
-		{ModeFresh, MsgHello, EventFDSent, ""},
-		{ModeAdopt, MsgAdopt, EventAdopted, ""},
-		{ModeAdopt, MsgHello, EventRejected, ReasonMountExists},
-		{ModeFresh, MsgAdopt, EventRejected, ReasonNoMount},
-		{ModeFresh, MsgReady, EventRejected, ReasonProtocol},
+	c := dial(t, path2)
+	if err := c.Send(MsgReady); err != nil {
+		t.Fatal(err)
 	}
-	for _, c := range cases {
-		_, kind, reason := decide(c.mode, c.msg)
-		if kind != c.kind || reason != c.reason {
-			t.Errorf("%v/%s: got %s %q", c.mode, c.msg, kind, reason)
-		}
+	if m, arg, _, err := c.readReply(); err != nil || m != MsgReject || arg != ReasonProtocol {
+		t.Fatalf("ready as first message: %s %q %v", m, arg, err)
 	}
 }
 

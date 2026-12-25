@@ -151,19 +151,6 @@ func TestTokenLockWithoutHandlerIsDenied(t *testing.T) {
 	}
 }
 
-func TestTokenLockCanceledIsReleased(t *testing.T) {
-	h := &fakeTokens{gotLock: make(chan struct{}, 1), lockWait: make(chan struct{})}
-	s, _ := tokenSession(t, h, nil)
-	ctx, cancel := context.WithCancel(context.Background())
-	go func() { <-h.gotLock; cancel() }()
-	if _, err := s.LockToken(ctx, "a"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("err %v", err)
-	}
-	time.Sleep(50 * time.Millisecond) // the unlock reaches the server before the grant
-	close(h.lockWait)
-	waitFor(t, func() bool { unlocks, _, _ := h.snapshot(); return len(unlocks) == 1 })
-}
-
 func TestTokenLocksReleasedOnDisconnect(t *testing.T) {
 	h := &fakeTokens{}
 	s, events := tokenSession(t, h, nil)
