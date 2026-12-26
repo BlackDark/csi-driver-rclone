@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.4.3](https://github.com/BlackDark/csi-driver-rclone/compare/v0.4.2...v0.4.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** update go modules (non-major) ([#114](https://github.com/BlackDark/csi-driver-rclone/issues/114)) ([d1d5ea0](https://github.com/BlackDark/csi-driver-rclone/commit/d1d5ea053285f66f692d83dbcb9838be0ad09f88))
+* **node:** report a lost mount when a publish replaces it first ([#110](https://github.com/BlackDark/csi-driver-rclone/issues/110)) ([f84adff](https://github.com/BlackDark/csi-driver-rclone/commit/f84adff1ffeee0bacc4cb04c4938482ce11a19ff))
+
+
+### Refactoring
+
+* merge duplicated helpers and drop redundant tests ([#109](https://github.com/BlackDark/csi-driver-rclone/issues/109)) ([f627a4c](https://github.com/BlackDark/csi-driver-rclone/commit/f627a4cea42956308568836203206ca481e68b6a))
+
+
+### Documentation
+
+* correct CI scope, token write-back and csi-driver-mergerfs notes ([#104](https://github.com/BlackDark/csi-driver-rclone/issues/104)) ([b1dea31](https://github.com/BlackDark/csi-driver-rclone/commit/b1dea3147ca1d62b4ff2669a77efa889c40336b4))
+
 ## [0.4.2](https://github.com/BlackDark/csi-driver-rclone/compare/v0.4.1...v0.4.2) (2026-12-22)
 
 
