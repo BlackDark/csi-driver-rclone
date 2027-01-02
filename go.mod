@@ -6,8 +6,8 @@ require (
 	github.com/container-storage-interface/spec v1.14.0
 	github.com/kubernetes-csi/csi-lib-utils v0.25.0
 	github.com/kubernetes-csi/csi-test/v5 v5.7.0
-	github.com/onsi/ginkgo/v2 v2.40.5
-	github.com/onsi/gomega v1.47.6
+	github.com/onsi/ginkgo/v2 v2.41.2
+	github.com/onsi/gomega v1.47.8
 	github.com/prometheus/client_golang v1.25.0
 	github.com/rclone/rclone v1.76.1
 	github.com/unknwon/goconfig v1.0.0
@@ -132,7 +132,7 @@ require (
 	github.com/google/flatbuffers v25.12.19+incompatible // indirect
 	github.com/google/gnostic-models v0.7.1 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
-	github.com/google/pprof v0.0.0-20261226191747-6a9d7e0fa8d5 // indirect
+	github.com/google/pprof v0.0.0-20261230204839-d7239a2d8d7f // indirect
 	github.com/google/s2a-go v0.1.11 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/googleapis/enterprise-certificate-proxy v0.3.23 // indirect
